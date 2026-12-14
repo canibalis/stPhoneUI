@@ -314,8 +314,23 @@ function defaultOwner() {
     const n = getContext().name1;
     return n ? findPerson(n) : null;
 }
+// a contact the phone owner does not have saved: shown as a number with the grey default picture
+const UNKNOWN_RE = /^(?:unknown(?:\s+number)?|unsaved|not saved|n[uú]mero desconhecido|desconhecido|sem nome|\?+)$/i;
+function isUnknownName(t) { const v = String(t || '').trim(); return UNKNOWN_RE.test(v) || /^\+?[\d\s().-]{7,}$/.test(v); }
+function unknownNumber(owner, who) {
+    let h = 0; for (const c of `${owner?.name || ''}>${who || ''}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return `+44 7700 900${String(h % 1000).padStart(3, '0')}`;
+}
+function unknownPfp(size) {
+    return `<span style="display:inline-flex;width:${size}px;height:${size}px;border-radius:50%;overflow:hidden;background:linear-gradient(180deg,#a5a9b4,#868a96);flex-shrink:0;align-items:flex-end;justify-content:center;"><svg width="${Math.round(size * 0.82)}" height="${Math.round(size * 0.82)}" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8.2" r="4.4"/><path d="M3 23c0-5 4-8.6 9-8.6s9 3.6 9 8.6z"/></svg></span>`;
+}
+
 function rememberContact(owner, who, as) {
-    if (!owner || !who || !as || savedName(owner, who)) return false;
+    if (!owner || !who || !as) return false;
+    const had = savedName(owner, who);
+    // a number that gets saved later: the real name replaces "unknown"
+    if (had && !(isUnknownName(had) && !isUnknownName(as))) return false;
+    if (had) { const c = (owner.contacts || []).find(x => slug(findPerson(x.who)?.name || x.who) === slug(findPerson(who)?.name || who)); if (c) { c.as = as; return true; } }
     const p = findPerson(who);
     if (p === owner) return false;
     owner.contacts = owner.contacts || [];
@@ -629,7 +644,7 @@ function renderSms(headerInner, body, msg, index) {
         ? `<div style="${BUBBLE_OUT}">${esc(x.text)}</div>`
         // received: little picture of the sender on the last text of each run, like iMessage
         : `<div style="display:flex;align-items:flex-end;gap:6px;margin:0 0 6px 0;">${x.lastOfRun
-            ? pfpHtml(personOf(x.name), x.name, 26)
+            ? (isUnknownName(r.title) && r.same(x.name, r.contact) ? unknownPfp(26) : pfpHtml(personOf(x.name), x.name, 26))
             : '<span style="display:inline-block;width:26px;flex-shrink:0;"></span>'}<div style="${BUBBLE_IN}max-width:75%;">${esc(x.text)}</div></div>`;
     for (const g of groups) g.msgs.forEach((x, i) => {
         if (x.sys || x.out) return;
@@ -646,7 +661,7 @@ function renderSms(headerInner, body, msg, index) {
             ? '<div style="text-align:center;color:#8e8e93;font-size:12px;margin-top:8px;"><span style="color:#0a84ff;">Unblock this contact</span></div>'
             : '<div style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div>';
     return PHONE_OPEN
-        + `${HEADER_OPEN}<div style="display:flex;justify-content:center;margin:0 0 6px 0;">${pfpHtml(r.cp, r.contact, 44)}</div><b>${esc(r.title)}</b><br><span style="color:#8e8e93;font-size:12px;">${esc(r.time || '')}</span></div>`
+        + `${HEADER_OPEN}<div style="display:flex;justify-content:center;margin:0 0 6px 0;">${isUnknownName(r.title) ? unknownPfp(44) : pfpHtml(r.cp, r.contact, 44)}</div><b>${esc(isUnknownName(r.title) && !/\d{4}/.test(r.title) ? unknownNumber(r.owner, r.contact) : r.title)}</b><br><span style="color:#8e8e93;font-size:12px;">${esc(r.time || '')}</span></div>`
         + `<div style="padding:12px;">${bubbles}${footer}</div></div>`;
 }
 
@@ -900,8 +915,10 @@ function renderLock(nameRaw, time, date, body) {
             icon = appIcon(key, 40);
             title = APPS[key][2];
         } else {
-            icon = `<div style="position:relative;flex-shrink:0;">${pfpHtml(person, src, 40)}<span style="position:absolute;right:-4px;bottom:-4px;">${appIcon('messages', 18)}</span></div>`;
             title = saved || savedName(owner, person?.name || src) || person?.name || src;
+            const unk = isUnknownName(title);
+            if (unk && !/\d{4}/.test(title)) title = unknownNumber(owner, person?.name || src);
+            icon = `<div style="position:relative;flex-shrink:0;">${unk ? unknownPfp(40) : pfpHtml(person, src, 40)}<span style="position:absolute;right:-4px;bottom:-4px;">${appIcon('messages', 18)}</span></div>`;
         }
         notes.push({ icon, title, msg, when });
     }
@@ -1301,6 +1318,7 @@ TEXT MESSAGES:
 [[/sms]]
 One line per text, each starting with @ and the real name of whoever sent it, always with the @. Never use >> or ::. The app draws the phone of the character whose scene it is: in your responses that is {{char}}'s phone, so {{char}}'s texts appear as sent and the others as received.
 Only when a single person texts, put who receives it after "sms:", like [[sms:Jin|23:41]] with only @Simon lines.
+If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Jin (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
 GROUP CHATS:
 [[grupo:Group name|4 members]]
@@ -1480,7 +1498,7 @@ function renderBody(person) {
     person.contacts = person.contacts || [];
     const cbox = $(`<div><div class="pui-small">Contatos salvos no celular de ${esc(person.name || 'quem')} (quem + como salvou). Quem não estiver aqui, o bot escolhe e fica salvo.</div><div class="pui-contacts"></div><div class="menu_button pui-addcontact"><i class="fa-solid fa-plus"></i> Contato</div></div>`);
     person.contacts.forEach((c, i) => {
-        const row = $(`<div class="pui-row"><input class="text_pole" style="flex:1;min-width:0;" placeholder="quem (ex: Simon)"><input class="text_pole" style="flex:1;min-width:0;" placeholder="salvo como (ex: ❤)"><div class="menu_button fa-solid fa-trash" title="Remover"></div></div>`);
+        const row = $(`<div class="pui-row"><input class="text_pole" style="flex:1;min-width:0;" placeholder="quem (ex: Simon)"><input class="text_pole" style="flex:1;min-width:0;" placeholder="salvo como (ex: ❤ ou unknown)"><div class="menu_button fa-solid fa-trash" title="Remover"></div></div>`);
         row.find('input').eq(0).val(c.who || '').on('input', function () { c.who = this.value; changed(); });
         row.find('input').eq(1).val(c.as || '').on('input', function () { c.as = this.value; changed(); });
         row.find('.fa-trash').on('click', () => { person.contacts.splice(i, 1); renderPeople(); changed(); });
