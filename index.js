@@ -484,6 +484,23 @@ function recentPartner(name, body, msg) {
     return '';
 }
 
+// what goes inside a text bubble: plain text, a photo, or a view-once photo
+//   [photo: what it shows]   [view once photo]   [view once photo, opened]
+function smsBody(text) {
+    const t = String(text || '').trim();
+    const vo = t.match(/^\[\s*(?:view[- ]?once|visualiza[cç][aã]o [uú]nica|ver uma vez)(?:\s+(?:photo|foto|pic|video|vídeo))?\s*(?:[,;|]\s*(opened|aberta|aberto|viewed|vista))?\s*(?::\s*([^\]]*))?\]$/i);
+    if (vo) {
+        const opened = !!vo[1];
+        const ring = opened
+            ? '<span style="display:inline-flex;width:20px;height:20px;border-radius:50%;border:2px dashed currentColor;opacity:.7;"></span>'
+            : '<span style="display:inline-flex;width:20px;height:20px;border-radius:50%;border:2px solid currentColor;align-items:center;justify-content:center;font-size:11px;font-weight:700;">1</span>';
+        return `<span style="display:inline-flex;align-items:center;gap:8px;${opened ? 'opacity:.75;' : ''}">${ring}<span>${opened ? 'Opened' : 'Photo'}</span></span>`;
+    }
+    const ph = t.match(/^\[\s*(?:photo|foto|pic|picture|image|imagem)\s*(?::\s*([^\]]*))?\]$/i);
+    if (ph) return `<span style="display:inline-flex;gap:6px;align-items:flex-start;opacity:.9;">${SVG(ICON.camapp, 15)}<span style="font-style:italic;">${esc(ph[1] || 'Photo')}</span></span>`;
+    return esc(t);
+}
+
 // works out the whole chat. Simple rule, no guessing about phones:
 // your character is always on the right; if they are not in the chat, the bot's character;
 // otherwise whoever texted last. The header shows the other person.
@@ -651,13 +668,13 @@ function renderSms(headerInner, body, msg, index) {
             return mine ? `<div style="text-align:center;color:#8e8e93;font-size:12px;margin:8px 0;">${x.on ? 'You blocked this contact.' : 'You unblocked this contact.'}</div>` : '';
         })())
         : (x.out && g.now && blockedMe)
-        ? `<div style="display:flex;justify-content:flex-end;align-items:center;margin:0 0 6px 0;"><div style="${BUBBLE_OUT}margin:0;">${esc(x.text)}</div>${NOT_DELIVERED}</div>`
+        ? `<div style="display:flex;justify-content:flex-end;align-items:center;margin:0 0 6px 0;"><div style="${BUBBLE_OUT}margin:0;">${smsBody(x.text)}</div>${NOT_DELIVERED}</div>`
         : x.out
-        ? `<div style="${BUBBLE_OUT}">${esc(x.text)}</div>`
+        ? `<div style="${BUBBLE_OUT}">${smsBody(x.text)}</div>`
         // received: little picture of the sender on the last text of each run, like iMessage
         : `<div style="display:flex;align-items:flex-end;gap:6px;margin:0 0 6px 0;">${x.lastOfRun
             ? (isUnknownName(r.title) && r.same(x.name, r.contact) ? unknownPfp(26) : pfpHtml(personOf(x.name), x.name, 26))
-            : '<span style="display:inline-block;width:26px;flex-shrink:0;"></span>'}<div style="${BUBBLE_IN}max-width:75%;">${esc(x.text)}</div></div>`;
+            : '<span style="display:inline-block;width:26px;flex-shrink:0;"></span>'}<div style="${BUBBLE_IN}max-width:75%;">${smsBody(x.text)}</div></div>`;
     for (const g of groups) g.msgs.forEach((x, i) => {
         if (x.sys || x.out) return;
         const nx = g.msgs.slice(i + 1).find(y => !y.sys);
@@ -1332,6 +1349,7 @@ TEXT MESSAGES:
 [[/sms]]
 One line per text, each starting with @ and the real name of whoever sent it, always with the @. Never use >> or ::. The app draws the phone of the character whose scene it is: in your responses that is {{char}}'s phone, so {{char}}'s texts appear as sent and the others as received.
 Only when a single person texts, put who receives it after "sms:", like [[sms:Jin|23:41]] with only @Simon lines.
+A photo sent in a text chat is its own line: @Jin: [photo: what it shows]. A view-once photo: @Jin: [view once photo: what it shows]; once the other person has opened it, show it as [view once photo, opened]. Whoever receives a view-once photo only knows what it shows after opening it.
 If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Jin (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
 GROUP CHATS:
