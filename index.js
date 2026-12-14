@@ -384,7 +384,16 @@ function parseSmsHeader(inner, fallbackOwner) {
 // person by name, also accepting "Sarah J." / "Simon G Riley" (first word)
 function personOf(n) {
     n = String(n || '').trim();
-    return n ? (findPerson(n) || findPerson(n.split(/[\s.]+/)[0]) || null) : null;
+    return n ? (findPerson(n) || findPerson(n.split(/[\s.]+/)[0]) || personBySaved(n) || null) : null;
+}
+// the bot sometimes writes the saved contact name ("SGT Erika") instead of the real one
+function personBySaved(n) {
+    const key = slug(n);
+    if (!key || isUnknownName(n)) return null;
+    for (const p of activePeople()) for (const c of p.contacts || []) {
+        if (c?.who && c.as && slug(c.as) === key) { const who = findPerson(c.who); if (who) return who; }
+    }
+    return null;
 }
 
 // texts {{user}} already sent in their own messages: when the bot repeats them, they keep their sender
