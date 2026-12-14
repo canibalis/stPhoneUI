@@ -76,6 +76,8 @@ The 📱 button now also has **Mensagem** (pick who, type your texts one per lin
 
 One line on its own, or inside an SMS block (then the notice appears at that point of the chat). With one name, whoever wrote that chat message blocks that person (in your messages, your character). With two names: first blocks second. It shows a small screen with "You have blocked this contact." From then on, texts from the blocked person show a red **!** and **Not Delivered** on their phone, the blocker's chat shows the blocked notice, and the bot is told who is blocked until an `[[unblock:...]]`.
 
+**Unknown numbers:** a contact the phone owner has not saved shows as a phone number with the grey default picture. Write `[[sms:Jin (unknown)|23:41]]`, or set "salvo como" to `unknown` in that phone's contacts in the panel. When the bot later uses a real saved name, it replaces "unknown".
+
 ### Group chat
 
 ```
