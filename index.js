@@ -684,6 +684,8 @@ function learnSavedAs(text, msg) {
     if (learned) {
         saveSettingsDebounced(); syncPrompt();
         if ($('#phone_ui_people').length) renderPeople();
+        // phone screens already drawn in this message pick up the new contact name
+        setTimeout(() => { try { refreshMounts(); } catch { /* */ } }, 300);
     }
 }
 
