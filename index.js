@@ -425,6 +425,7 @@ function parseSmsItems(headerInner, body, msg, noLookup) {
         if (m) { items.push({ name: canon(counterpart(author)), text: m[2], to: author }); continue; }
         const at = /^[@＠]/.test(line);
         m = line.match(/^[@＠]?\s*([^:\n]{1,40}?)\s*:\s?(.+)$/);
+        if (m && isUnknownName(m[1])) { items.push({ name: '', unknown: true, text: m[2] }); continue; }
         if (m && (at || personOf(m[1]) || same(m[1], h.contact) || same(m[1], sides[0]) || same(m[1], sides[1]))) {
             items.push({ name: canon(m[1]), text: m[2] }); continue;
         }
@@ -442,12 +443,20 @@ function parseSmsItems(headerInner, body, msg, noLookup) {
         }
         items.push({ name: canon(counterpart(author)), text: line });
     }
+    // "@Unknown: …" is someone the phone owner has not saved: work out who
+    let unknownWho = '';
+    if (items.some(x => x.unknown)) {
+        const named = items.filter(x => !x.sys && x.name).map(x => x.name);
+        unknownWho = canon([h.contact, ...named].find(n => n && !same(n, author) && !isUnknownName(n))
+            || (noLookup ? '' : recentPartner(author, body, msg)) || counterpart(author));
+        for (const x of items) if (x.unknown) x.name = unknownWho;
+    }
     // the bot repeating messages {{user}} wrote: those lines are {{user}}'s character's, whatever marker was used
     if (!noLookup && msg?.is_user === false) {
         const sent = userSentTexts();
         if (sent.size) for (const it of items) { if (it.sys) continue; const who = sent.get(smsKey(it.text)); if (who) it.name = who; }
     }
-    return { h, items, same, sides, author };
+    return { h, items, same, sides, author, unknownWho };
 }
 
 // who was `name` texting just before this block? (earlier blocks of the same message, then the last few messages)
@@ -479,7 +488,7 @@ function recentPartner(name, body, msg) {
 // your character is always on the right; if they are not in the chat, the bot's character;
 // otherwise whoever texted last. The header shows the other person.
 function resolveSms(headerInner, body, msg, forceRight, noLookback) {
-    const { h, items: all, same, sides, author } = parseSmsItems(headerInner, body, msg);
+    const { h, items: all, same, sides, author, unknownWho } = parseSmsItems(headerInner, body, msg, noLookback);
     const items = all.filter(x => !x.sys);
     const names = [];
     for (const x of items) if (x.name && !names.some(n => same(n, x.name))) names.push(x.name);
@@ -498,6 +507,7 @@ function resolveSms(headerInner, body, msg, forceRight, noLookback) {
     const msgs = all.map(x => x.sys ? x : ({ out: same(x.name, right), text: x.text, name: x.name }));
     let saved = same(h.contact, contact) ? h.saved : '';
     if (saved && (same(saved, right) || same(saved, contact) || looksLikeTime(saved) || saved === savedName(cp, right))) saved = '';
+    if (unknownWho && same(unknownWho, contact)) saved = 'unknown';
     let title = savedName(owner, contact) || saved || cp?.name || contact;
     if (looksLikeTime(title)) title = cp?.name || '';
     return { contact: cp?.name || contact, cp, saved, title, time: h.time, owner, ownerName: owner?.name || right, msgs, same };
@@ -514,7 +524,9 @@ function normalizeSms(text, msg) {
         const senders = r.msgs.filter(x => !x.sys).map(x => x.name);
         const two = new Set(senders.map(slug)).size > 1;
         const receiver = [r.ownerName, r.contact].find(n => n && !senders.some(x => r.same(x, n))) || r.contact;
-        const head = two ? `[[sms ${r.time || 'Today'}]]` : `[[sms:${receiver}|${r.time || 'Today'}]]`;
+        // keep "not saved" in the header so the screen and the bot both remember it
+        const head = isUnknownName(r.saved) ? `[[sms:${r.contact} (unknown)|${r.time || 'Today'}]]`
+            : two ? `[[sms ${r.time || 'Today'}]]` : `[[sms:${receiver}|${r.time || 'Today'}]]`;
         return `${head}\n` + r.msgs.map(x => x.sys ? `[[${x.on ? '' : 'un'}block:${x.who}|${x.target}]]` : `@${x.name}: ${x.text}`).join('\n') + '\n';
     });
 }
