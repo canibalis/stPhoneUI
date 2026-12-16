@@ -497,6 +497,21 @@ function recentPartner(name, body, msg) {
 //   [photo: what it shows]   [view once photo]   [view once photo, opened]
 function smsBody(text) {
     const t = String(text || '').trim();
+    // [voice 0:14: what is said]  /  [voice message]  /  [áudio: …]
+    const vm = t.match(/^\[\s*(?:voice(?:\s*(?:message|note|memo))?|audio|áudio|mensagem de voz)\s*(\d{1,2}:\d{2})?\s*(?::\s*([^\]]*))?\]$/i);
+    if (vm) {
+        const said = (vm[2] || '').trim();
+        let dur = vm[1];
+        if (!dur) { const secs = Math.max(2, Math.round(said.split(/\s+/).filter(Boolean).length / 2.4) || 6); dur = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; }
+        let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        const bars = Array.from({ length: 26 }, (_, i) => { h = (h * 1103515245 + 12345) >>> 0; const v = 4 + (h % 15) + (i % 5 === 2 ? 4 : 0); return `<span style="display:inline-block;width:2px;height:${Math.min(20, v)}px;border-radius:1px;background:currentColor;opacity:${i < 9 ? 1 : 0.55};"></span>`; }).join('');
+        return `<span style="display:inline-flex;flex-direction:column;gap:4px;min-width:170px;"><span style="display:inline-flex;align-items:center;gap:8px;">`
+            + `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>`
+            + `<span style="display:inline-flex;align-items:center;gap:2px;height:20px;">${bars}</span>`
+            + `<span translate="no" class="notranslate" style="font-size:12px;opacity:.8;font-variant-numeric:tabular-nums;">${dur}</span></span>`
+            + (said ? `<span style="font-size:12px;line-height:16px;opacity:.75;font-style:italic;">“${esc(said)}”</span>` : '')
+            + `</span>`;
+    }
     const vo = t.match(/^\[\s*(?:view[- ]?once|visualiza[cç][aã]o [uú]nica|ver uma vez)(?:\s+(?:photo|foto|pic|video|vídeo))?\s*(?:[,;|]\s*(opened|aberta|aberto|viewed|vista))?\s*(?::\s*([^\]]*))?\]$/i);
     if (vo) {
         const opened = !!vo[1];
@@ -694,10 +709,10 @@ function renderSms(headerInner, body, msg, index) {
     const real = r.msgs.filter(x => !x.sys);
     const lastOut = real.length && real[real.length - 1].out;
     const footer = blockedMe && lastOut
-        ? '<div style="color:#ff3b30;font-size:11px;text-align:right;">Not Delivered</div>'
+        ? '<div translate="no" class="notranslate" style="color:#ff3b30;font-size:11px;text-align:right;">Not Delivered</div>'
         : iBlocked
             ? '<div style="text-align:center;color:#8e8e93;font-size:12px;margin-top:8px;"><span style="color:#0a84ff;">Unblock this contact</span></div>'
-            : '<div style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div>';
+            : '<div translate="no" class="notranslate" style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div>';
     return PHONE_OPEN
         + `${HEADER_OPEN}<div style="display:flex;justify-content:center;margin:0 0 6px 0;">${isUnknownName(r.title) ? unknownPfp(44) : pfpHtml(r.cp, r.contact, 44)}</div><b>${esc(isUnknownName(r.title) && !/\d{4}/.test(r.title) ? unknownNumber(r.owner, r.contact) : r.title)}</b><br><span style="color:#8e8e93;font-size:12px;">${esc(r.time || '')}</span></div>`
         + `<div style="padding:12px;">${bubbles}${footer}</div></div>`;
@@ -1219,11 +1234,11 @@ function script(name, findRegex, replaceString) {
 
 const PFP_SPAN = (size, extra) => `<span class="pfp pfp-$1" style="display:block;width:${size}px;height:${size}px;border-radius:50%;${extra}background:#3a3a3c center/cover no-repeat;"></span>`;
 const PHONE_OPEN = `<div style="max-width:420px;background:#000;color:#f2f2f7;border:1px solid #2c2c2e;border-radius:14px;margin:8px auto;${FONT}overflow:hidden;">`;
-const HEADER_OPEN = '<div style="background:#1c1c1e;padding:10px 12px;font-size:15px;line-height:20px;text-align:center;border-bottom:1px solid #2c2c2e;">';
+const HEADER_OPEN = '<div translate="no" class="notranslate" style="background:#1c1c1e;padding:10px 12px;font-size:15px;line-height:20px;text-align:center;border-bottom:1px solid #2c2c2e;">';
 const BUBBLE_IN = 'background:#2c2c2e;border-radius:16px;padding:7px 12px;width:fit-content;font-size:14px;line-height:19px;';
 const BUBBLE_OUT = 'background:#0a84ff;border-radius:16px;padding:7px 12px;margin:0 0 6px auto;max-width:75%;width:fit-content;font-size:14px;line-height:19px;';
 const RESCUE_TIME = '(?: · |: | - )(?:Today|Yesterday|Hoje|Ontem|\\d{1,2}:\\d{2})[^\\n]*';
-const ARG = n => `<span class="pui-arg" style="display:none;">$${n}</span>`;
+const ARG = n => `<span class="pui-arg notranslate" translate="no" style="display:none;">$${n}</span>`;
 const MOUNT = (type, args) => `<div class="pui-mount pui-${type}" style="display:none;">${args}</div>`;
 
 function staticScripts() {
@@ -1232,7 +1247,7 @@ function staticScripts() {
         script('SMS remetente (marcador)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?)^@(?=[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '＠'),
         script('SMS bloqueio (marcador)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?[^\n]*?)\[\[(?=\s*(?:un)?block\s*:[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '[[⛔'),
         script('SMS', String.raw`/^\[\[sms(?:[:| ]([^\]\n]*))?\]\]\n((?:(?!\[\[\/sms\]\])[^\n]*\n)*?)\[\[\/sms\]\]$/gmi`,
-            MOUNT('sms', ARG(1) + '<span class="pui-arg" style="display:none;white-space:pre;">$2</span>')),
+            MOUNT('sms', ARG(1) + '<span class="pui-arg notranslate" translate="no" style="display:none;white-space:pre;">$2</span>')),
         script('SMS início (contato salvo)', String.raw`/^\[\[sms:([^|\]]+)\|([^|\]]+)\|([^|\]]+)(?:\|[^\]]*)?\]\]$/gmi`,
             `${PHONE_OPEN}\n${HEADER_OPEN}${PFP_SPAN(44, 'margin:0 auto 6px auto;')}<b>$2</b><br><span style="color:#8e8e93;font-size:12px;">$3</span></div>\n<div style="padding:12px;">`),
         script('SMS início', String.raw`/^\[\[sms:([^|\]]+)\|([^\]]+)\]\]$/gmi`,
@@ -1254,7 +1269,7 @@ function staticScripts() {
         script('Resgate fim', '/(?<=<\\/div>|<!--smsr-->)\\nDelivered$/gm',
             '\n<div style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div></div></div>'),
         script('Tela de bloqueio', String.raw`/^\[\[lock:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]\]\n((?:(?!\[\[\/lock\]\])[^\n]*\n)*?)\[\[\/lock\]\]$/gmi`,
-            MOUNT('lock', ARG(1) + ARG(2) + ARG(3) + '<span class="pui-arg" style="display:none;white-space:pre;">$4</span>')),
+            MOUNT('lock', ARG(1) + ARG(2) + ARG(3) + '<span class="pui-arg notranslate" translate="no" style="display:none;white-space:pre;">$4</span>')),
         script('App de namoro', String.raw`/\[\[\s*(?:date|dating|tinder)\s*:\s*([^|\]]+)(?:\|([^|\]]*))?(?:\|([^|\]]*))?(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('date', ARG(1) + ARG(2) + ARG(3) + ARG(4))),
         script('Ligação', String.raw`/\[\[\s*call\s*:\s*([^|\]]+?)\s*(?:\|\s*([^|\]]*?)\s*)?(?:\|\s*([^\]]*?)\s*)?\]\]/gi`,
@@ -1358,6 +1373,7 @@ TEXT MESSAGES:
 [[/sms]]
 One line per text, each starting with @ and the real name of whoever sent it, always with the @. Never use >> or ::. The app draws the phone of the character whose scene it is: in your responses that is {{char}}'s phone, so {{char}}'s texts appear as sent and the others as received.
 Only when a single person texts, put who receives it after "sms:", like [[sms:Jin|23:41]] with only @Simon lines.
+A voice message is its own line: @Jin: [voice 0:14: exactly what she says in it] (the duration is optional).
 A photo sent in a text chat is its own line: @Jin: [photo: what it shows]. A view-once photo: @Jin: [view once photo: what it shows]; once the other person has opened it, show it as [view once photo, opened]. Whoever receives a view-once photo only knows what it shows after opening it.
 If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Jin (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
