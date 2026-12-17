@@ -512,7 +512,7 @@ function smsBody(text) {
             + (said ? `<span style="font-size:12px;line-height:16px;opacity:.75;font-style:italic;">“${esc(said)}”</span>` : '')
             + `</span>`;
     }
-    const vo = t.match(/^\[\s*(?:view[- ]?once|visualiza[cç][aã]o [uú]nica|ver uma vez)(?:\s+(?:photo|foto|pic|video|vídeo))?\s*(?:[,;|]\s*(opened|aberta|aberto|viewed|vista))?\s*(?::\s*([^\]]*))?\]$/i);
+    const vo = t.replace(/\s*#[\w-]+/, '').match(/^\[\s*(?:view[- ]?once|visualiza[cç][aã]o [uú]nica|ver uma vez)(?:\s+(?:photo|foto|pic|video|vídeo))?\s*(?:[,;|]\s*(opened|aberta|aberto|viewed|vista))?\s*(?::\s*([^\]]*))?\]$/i);
     if (vo) {
         const opened = !!vo[1];
         const ring = opened
@@ -520,7 +520,12 @@ function smsBody(text) {
             : '<span style="display:inline-flex;width:20px;height:20px;border-radius:50%;border:2px solid currentColor;align-items:center;justify-content:center;font-size:11px;font-weight:700;">1</span>';
         return `<span style="display:inline-flex;align-items:center;gap:8px;${opened ? 'opacity:.75;' : ''}">${ring}<span>${opened ? 'Opened' : 'Photo'}</span></span>`;
     }
-    const ph = t.match(/^\[\s*(?:photo|foto|pic|picture|image|imagem)\s*(?::\s*([^\]]*))?\]$/i);
+    const ph = t.match(/^\[\s*(?:photo|foto|pic|picture|image|imagem)\s*(?:#([\w-]+))?\s*(?::\s*([^\]]*))?\]$/i);
+    if (ph && ph[1]) {
+        const src = photoById(ph[1])?.photo?.src;
+        if (src) return `<img src="${esc(src)}" alt="" style="display:block;max-width:200px;width:100%;border-radius:12px;margin:-4px -6px;">`;
+    }
+    if (ph) ph[1] = ph[2];
     if (ph) return `<span style="display:inline-flex;gap:6px;align-items:flex-start;opacity:.9;">${SVG(ICON.camapp, 15)}<span style="font-style:italic;">${esc(ph[1] || 'Photo')}</span></span>`;
     return esc(t);
 }
@@ -1845,7 +1850,12 @@ function openComposer() {
       <div class="pui-sms-only"><label class="pui-small">Horário (opcional)</label>
         <input class="text_pole pui-time" placeholder="ex: 23:41">
         <label class="pui-small">Suas mensagens, uma por linha</label>
-        <textarea class="text_pole pui-lines" rows="4"></textarea></div>
+        <textarea class="text_pole pui-lines" rows="4"></textarea>
+        <div class="pui-row" style="gap:6px;flex-wrap:wrap;">
+          <div class="menu_button pui-attach"><i class="fa-solid fa-image"></i> Foto</div>
+          <label class="pui-small" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="pui-once"> visualização única</label>
+        </div>
+        <div class="pui-attach-grid" style="display:none;"></div></div>
     </div>
     <div class="pui-postbox">
     <label class="pui-small">Quem posta</label>
@@ -1866,6 +1876,38 @@ function openComposer() {
 </div>`);
     people.forEach((p, i) => box.find('.pui-who').append(`<option value="${i}">${esc(p.name)}</option>`));
     box.find('.pui-who').val(String(people.indexOf(me)));
+    // photos to send in the text chat: your character's photos, or a new one from the phone
+    const addLine = ph => {
+        const once = box.find('.pui-once').prop('checked');
+        const d = String(ph.desc || '').trim();
+        const line = `[${once ? 'view once photo' : 'photo'} #${ph.id}${d ? ': ' + d : ''}]`;
+        const ta = box.find('.pui-lines'); const v = String(ta.val() || '').replace(/\s+$/, '');
+        ta.val((v ? v + '\n' : '') + line);
+        box.find('.pui-attach-grid').hide();
+    };
+    box.find('.pui-attach').on('click', () => {
+        const grid = box.find('.pui-attach-grid');
+        if (grid.is(':visible')) { grid.hide(); return; }
+        grid.empty().css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', marginTop: '6px' });
+        const newBtn = $('<div class="menu_button" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin:0;" title="Foto nova"><i class="fa-solid fa-plus"></i></div>');
+        newBtn.on('click', async () => {
+            const [file] = await pickFiles(false); if (!file || !me) return;
+            const path = await uploadFile(file, 1080); if (!path) return;
+            const ph = { id: newId(), src: path, desc: '', use: 'any' };
+            me.photos = me.photos || []; me.photos.push(ph); changed();
+            addLine(ph);
+            if (typeof describeMany === 'function') describeMany([ph], me.name).then(() => {
+                const ta = box.find('.pui-lines');
+                if (ph.desc) ta.val(String(ta.val()).replace(new RegExp(`#${ph.id}\\]`), `#${ph.id}: ${ph.desc}]`));
+            });
+        });
+        grid.append(newBtn);
+        for (const ph of (me?.photos || []).filter(p => p.src)) {
+            const t = $('<div style="aspect-ratio:1;border-radius:6px;background:#222 center/cover no-repeat;cursor:pointer;"></div>').css('background-image', `url("${ph.src}")`).attr('title', ph.desc || '');
+            t.on('click', () => addLine(ph));
+            grid.append(t);
+        }
+    });
     people.filter(p => p !== me).forEach(p => box.find('.pui-to').append(`<option value="${esc(p.name)}">${esc(savedName(me, p.name) ? `${p.name} (${savedName(me, p.name)})` : p.name)}</option>`));
 
     const render = () => {
