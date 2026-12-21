@@ -512,6 +512,18 @@ function smsBody(text) {
             + (said ? `<span style="font-size:12px;line-height:16px;opacity:.75;font-style:italic;">“${esc(said)}”</span>` : '')
             + `</span>`;
     }
+    // [song: Title — Artist]  /  [música: …]  /  [music: …]
+    const sg = t.match(/^\[\s*(?:song|music|música|musica|spotify)\s*:\s*([^\]]+)\]$/i);
+    if (sg) {
+        const [t0, a0] = sg[1].split(/\s+[—–-]\s+/);
+        const title = (t0 || '').trim(); const artist = (a0 || '').trim();
+        return `<span style="display:flex;gap:10px;align-items:center;min-width:190px;max-width:240px;padding:2px 0;">`
+            + `<span data-pui-song="${esc(title)}|${esc(artist)}|" style="width:48px;height:48px;border-radius:8px;flex-shrink:0;background:linear-gradient(135deg,#3a3a44,#1b1b22);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.85);">${SVG(ICON.note, 22)}</span>`
+            + `<span translate="no" class="notranslate" style="display:flex;flex-direction:column;min-width:0;flex:1;"><span style="font-weight:600;font-size:14px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(title)}</span>`
+            + `<span style="font-size:12px;line-height:16px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(artist)}</span>`
+            + `<span style="font-size:11px;line-height:15px;opacity:.55;display:flex;align-items:center;gap:3px;margin-top:2px;">${SVG(ICON.note, 10)} Song</span></span>`
+            + `<svg width="22" height="22" viewBox="0 0 24 24" style="flex-shrink:0;opacity:.85;"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".18"/><path d="M10 8v8l6-4z" fill="currentColor"/></svg></span>`;
+    }
     const vo = t.replace(/\s*#[\w-]+/, '').match(/^\[\s*(?:view[- ]?once|visualiza[cç][aã]o [uú]nica|ver uma vez)(?:\s+(?:photo|foto|pic|video|vídeo))?\s*(?:[,;|]\s*(opened|aberta|aberto|viewed|vista))?\s*(?::\s*([^\]]*))?\]$/i);
     if (vo) {
         const opened = !!vo[1];
@@ -1379,6 +1391,7 @@ TEXT MESSAGES:
 One line per text, each starting with @ and the real name of whoever sent it, always with the @. Never use >> or ::. The app draws the phone of the character whose scene it is: in your responses that is {{char}}'s phone, so {{char}}'s texts appear as sent and the others as received.
 Only when a single person texts, put who receives it after "sms:", like [[sms:Jin|23:41]] with only @Simon lines.
 A voice message is its own line: @Jin: [voice 0:14: exactly what she says in it] (the duration is optional).
+Sending a song is its own line: @Jin: [song: Song title — Artist] (a real song).
 A photo sent in a text chat is its own line: @Jin: [photo: what it shows]. A view-once photo: @Jin: [view once photo: what it shows]; once the other person has opened it, show it as [view once photo, opened]. Whoever receives a view-once photo only knows what it shows after opening it.
 If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Jin (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
@@ -1853,9 +1866,13 @@ function openComposer() {
         <textarea class="text_pole pui-lines" rows="4"></textarea>
         <div class="pui-row" style="gap:6px;flex-wrap:wrap;">
           <div class="menu_button pui-attach"><i class="fa-solid fa-image"></i> Foto</div>
+          <div class="menu_button pui-song-btn"><i class="fa-solid fa-music"></i> Música</div>
           <label class="pui-small" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="pui-once"> visualização única</label>
         </div>
-        <div class="pui-attach-grid" style="display:none;"></div></div>
+        <div class="pui-attach-grid" style="display:none;"></div>
+        <div class="pui-song-box" style="display:none;margin-top:6px;">
+          <input class="text_pole pui-song-in" placeholder="Música — Artista">
+          <div class="pui-song-list" style="max-height:160px;overflow:auto;"></div></div></div>
     </div>
     <div class="pui-postbox">
     <label class="pui-small">Quem posta</label>
@@ -1885,9 +1902,31 @@ function openComposer() {
         ta.val((v ? v + '\n' : '') + line);
         box.find('.pui-attach-grid').hide();
     };
+    // songs to send in the text chat: your character's playlist, or any song typed in
+    const addSong = txt => {
+        const v0 = String(txt || '').trim(); if (!v0) return;
+        const ta = box.find('.pui-lines'); const v = String(ta.val() || '').replace(/\s+$/, '');
+        ta.val((v ? v + '\n' : '') + `[song: ${v0}]`);
+        box.find('.pui-song-box').hide(); box.find('.pui-song-in').val('');
+    };
+    const fillSongs = () => {
+        const q = slug(box.find('.pui-song-in').val() || '');
+        const list = box.find('.pui-song-list').empty();
+        playlist(me).filter(x => !q || slug(`${x.title} ${x.artist}`).includes(q)).slice(0, 60).forEach(x => {
+            const label = x.artist ? `${x.title} — ${x.artist}` : x.title;
+            $('<div class="pui-small" style="padding:5px 6px;cursor:pointer;border-bottom:1px solid rgba(128,128,128,.2);"></div>').text(label).on('click', () => addSong(label)).appendTo(list);
+        });
+    };
+    box.find('.pui-song-btn').on('click', () => {
+        const sb = box.find('.pui-song-box');
+        if (sb.is(':visible')) { sb.hide(); return; }
+        box.find('.pui-attach-grid').hide(); sb.show(); fillSongs(); box.find('.pui-song-in').trigger('focus');
+    });
+    box.find('.pui-song-in').on('input', fillSongs).on('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSong(e.target.value); } });
     box.find('.pui-attach').on('click', () => {
         const grid = box.find('.pui-attach-grid');
         if (grid.is(':visible')) { grid.hide(); return; }
+        box.find('.pui-song-box').hide();
         grid.empty().css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', marginTop: '6px' });
         const newBtn = $('<div class="menu_button" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin:0;" title="Foto nova"><i class="fa-solid fa-plus"></i></div>');
         newBtn.on('click', async () => {

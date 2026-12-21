@@ -78,6 +78,8 @@ One line on its own, or inside an SMS block (then the notice appears at that poi
 
 **Voice messages:** `@Jin: [voice 0:14: what she says]` shows a voice note with a waveform, the length and what was said in small italics (the length is optional).
 
+**Songs:** `@Jin: [song: Song title — Artist]` shows a song card with the album cover. In the composer, **Música** lists your character's playlist, or type any song and press Enter.
+
 **Sending a photo from the 📱 button:** in the Mensagem tab, tap **Foto** to pick one of your character's photos (or a new one); tick *visualização única* for a view-once photo. The real picture shows in the chat bubble.
 
 **Photos in texts:** a line like `@Jin: [photo: her cat asleep on the laptop]` shows a photo bubble with the description, and `@Jin: [view once photo: mirror selfie]` a view-once photo ("1 · Photo"); write `[view once photo, opened]` once it has been opened.
