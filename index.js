@@ -1487,6 +1487,38 @@ function resizeToBase64(file, maxSide) {
         img.src = URL.createObjectURL(file);
     });
 }
+/* ---------- Pinterest board import (board RSS through SillyTavern's CORS proxy) ---------- */
+function boardRss(url) {
+    const m = String(url || '').trim().match(/pinterest\.[a-z.]+\/([^/?#\s]+)\/([^/?#\s]+)/i);
+    if (!m || /^(pin|search|ideas)$/i.test(m[1])) return null;
+    return `https://www.pinterest.com/${m[1]}/${m[2].replace(/\.rss$/i, '')}.rss`;
+}
+async function pinterestImages(boardUrl) {
+    const rss = boardRss(boardUrl);
+    if (!rss) throw new Error('link');
+    const res = await fetch('/proxy/' + rss);
+    if (res.status === 404 && (await res.clone().text()).includes('CORS proxy is disabled')) throw new Error('proxy');
+    if (!res.ok) throw new Error('board');
+    const xml = new DOMParser().parseFromString(await res.text(), 'text/xml');
+    const urls = [];
+    xml.querySelectorAll('item').forEach(it => {
+        const html = it.querySelector('description')?.textContent || '';
+        const m = html.match(/https:\/\/i\.pinimg\.com\/[^"'\s]+?\.(?:jpe?g|png|webp)/i);
+        if (m) urls.push(m[0].replace(/\/\d+x\//, '/736x/'));
+    });
+    return [...new Set(urls)];
+}
+async function addPhotoFromUrl(person, url) {
+    const res = await fetch('/proxy/' + url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const path = await uploadFile(new File([blob], 'pin.jpg', { type: blob.type || 'image/jpeg' }), 1080);
+    if (!path) return null;
+    const ph = { id: newId(), src: path, desc: '', use: 'any' };
+    person.photos.push(ph);
+    return ph;
+}
+
 async function uploadFile(file, maxSide) {
     try {
         const image = await resizeToBase64(file, maxSide);
@@ -1677,6 +1709,7 @@ function renderBody(person) {
   <div class="pui-small"><b>Profile</b>: already posted before the story (shows in the grid). <b>Posts</b> / <b>Stories</b> / <b>Posts and stories</b>: kept to be posted. <b>Dating app</b>: shows on the dating profile (the bot reads the description). A photo is never used twice in the same chat.</div>
   <div class="pui-photos"></div>
   <div class="menu_button pui-addphoto"><i class="fa-solid fa-plus"></i> Add photos</div>
+  <div class="menu_button pui-pin"><i class="fa-brands fa-pinterest"></i> Import from Pinterest</div>
 </div>`));
     }
     const photos = box.find('.pui-photos');
@@ -1713,6 +1746,26 @@ function renderBody(person) {
             if (path) person.photos.push({ id: newId(), src: path, desc: '', use: 'any' });
         }
         renderPeople(); changed();
+    });
+    box.find('.pui-pin').on('click', async () => {
+        const url = prompt('Link to a Pinterest board, e.g. https://www.pinterest.com/yourname/board-name/');
+        if (!url) return;
+        let urls;
+        try { urls = await pinterestImages(url); }
+        catch (e) {
+            const why = e.message === 'link' ? "That link isn't a board. Open the board on Pinterest and copy its link (pinterest.com/user/board-name)."
+                : e.message === 'proxy' ? "SillyTavern's proxy is off: in config.yaml change enableCorsProxy: false to true and restart ST."
+                : "Pinterest didn't share that board. It needs to be public.";
+            toastr.warning(why, '', { timeOut: 10000 }); return;
+        }
+        const have = new Set(person.photos.map(p => p.pin).filter(Boolean));
+        const fresh = urls.filter(u => !have.has(u));
+        if (!fresh.length) { toastr.info('No new photos in that board'); return; }
+        toastr.info(`Downloading ${fresh.length} photo(s) from Pinterest...`);
+        let n = 0;
+        for (const u of fresh) { const ph = await addPhotoFromUrl(person, u).catch(() => null); if (ph) { ph.pin = u; n++; } }
+        renderPeople(); changed();
+        toastr.success(`${n} photo(s) imported. Add a short description to each one.`);
     });
     return box;
 }
