@@ -381,12 +381,12 @@ function parseSmsHeader(inner, fallbackOwner) {
     return { contact, saved, time, ownerName, owner };
 }
 
-// person by name, also accepting "Sarah J." / "Simon G Riley" (first word)
+// person by name, also accepting "Sarah J." / "Theo W. Hart" (first word)
 function personOf(n) {
     n = String(n || '').trim();
     return n ? (findPerson(n) || findPerson(n.split(/[\s.]+/)[0]) || personBySaved(n) || null) : null;
 }
-// the bot sometimes writes the saved contact name ("SGT Erika") instead of the real one
+// the bot sometimes writes the saved contact name ("Capt. Mara") instead of the real one
 function personBySaved(n) {
     const key = slug(n);
     if (!key || isUnknownName(n)) return null;
@@ -590,7 +590,7 @@ function normalizeSms(text, msg) {
 }
 
 /* ---------- calls ---------- */
-// [[call:Simon|missed|2]] [[call:Simon|incoming]] [[call:Simon|outgoing]] [[call:Simon|ended|4:12]]
+// [[call:Theo|missed|2]] [[call:Theo|incoming]] [[call:Theo|outgoing]] [[call:Theo|ended|4:12]]
 // the phone is the one of whoever wrote that chat message (you, or the bot's character)
 function renderCall(whoRaw, typeRaw, extra, msg) {
     const ownerName = blockAuthor(msg);
@@ -627,7 +627,7 @@ function blockAuthor(msg) {
     const n = msg?.is_user === false ? (msg.name || ctx.name2) : ctx.name1;
     return personOf(n)?.name || n || '';
 }
-// [[block:Simon]] = the author of that message blocks Simon; [[block:Jin|Simon]] = Jin blocks Simon
+// [[block:Theo]] = the author of that message blocks Theo; [[block:Mara|Theo]] = Mara blocks Theo
 function blockParts(m, msg) {
     const two = m[3] !== undefined && m[3] !== '';
     const who = two ? m[2] : blockAuthor(msg);
@@ -735,7 +735,7 @@ function renderSms(headerInner, body, msg, index) {
         + `<div style="padding:12px;">${bubbles}${footer}</div></div>`;
 }
 
-// learns how each phone owner saved a contact, from [[sms:Simon|❤|time|Owner]] and lock screen "! Simon|❤: text"
+// learns how each phone owner saved a contact, from [[sms:Theo|❤|time|Owner]] and lock screen "! Theo|❤: text"
 function learnSavedAs(text, msg) {
     let learned = false; let m;
     const sms = /^\[\[sms(?:[:| ]([^\]\n]*))?\]\]\n((?:(?!\[\[\/sms\]\])[^\n]*\n)*?)\[\[\/sms\]\]$/gmi;
@@ -973,7 +973,7 @@ function renderLock(nameRaw, time, date, body) {
         const nm = line.match(/^!\s*((?:[^:(\[]|\([^)]*\)|\[[^\]]*\])+):\s*(.+)$/);
         if (!nm) continue;
         let [srcRaw, saved] = nm[1].split('|').map(x => x.trim());
-        // optional time: ! Simon (2h ago): ... / ! Simon · 14:02: ... / ! Simon [yesterday]: ...
+        // optional time: ! Theo (2h ago): ... / ! Theo · 14:02: ... / ! Theo [yesterday]: ...
         let when = '';
         const tm = srcRaw.match(/^(.*?)\s*(?:[·•]\s*([^:]+?)|\(([^()]+)\)|\[([^\]]+)\])\s*$/);
         if (tm && (looksLikeTime(tm[2] || tm[3] || tm[4]) || /\b\d+\s*(?:s|m|min|mins|h|hr|hrs|d|w)\b|\bago\b/i.test(tm[2] || tm[3] || tm[4]))) { srcRaw = tm[1].trim(); when = (tm[2] || tm[3] || tm[4]).trim(); }
@@ -1021,7 +1021,7 @@ function renderLock(nameRaw, time, date, body) {
 /* ---------- dating app ---------- */
 function datingPhotos(person) {
     if (!person) return [];
-    // photos marked "App de namoro" in the photo bank first, then the ones in the dating box
+    // photos marked "Dating app" in the photo bank first, then the ones in the dating box
     const own = [...(person.photos || []).filter(p => p.src && photoUse(p) === 'dating').map(p => p.src), ...(person.dating?.photos || []).filter(Boolean)];
     const list = own.length ? [...new Set(own)] : (person.photos || []).filter(p => p.src && photoUse(p) === 'profile').map(p => p.src);
     if (!list.length && person.pfp) list.push(person.pfp);
@@ -1260,48 +1260,48 @@ const MOUNT = (type, args) => `<div class="pui-mount pui-${type}" style="display
 
 function staticScripts() {
     return [
-        script('SMS enviada (marcador)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?)^>> ?(?=[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '⇢ '),
-        script('SMS remetente (marcador)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?)^@(?=[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '＠'),
-        script('SMS bloqueio (marcador)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?[^\n]*?)\[\[(?=\s*(?:un)?block\s*:[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '[[⛔'),
+        script('SMS sent (marker)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?)^>> ?(?=[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '⇢ '),
+        script('SMS sender (marker)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?)^@(?=[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '＠'),
+        script('SMS block (marker)', String.raw`/(?<=^\[\[sms(?:[:| ][^\]\n]*)?\]\]\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?[^\n]*?)\[\[(?=\s*(?:un)?block\s*:[^\n]*\n(?:(?!\[\[\/sms\]\])[^\n]*\n)*?\[\[\/sms\]\]$)/gmi`, '[[⛔'),
         script('SMS', String.raw`/^\[\[sms(?:[:| ]([^\]\n]*))?\]\]\n((?:(?!\[\[\/sms\]\])[^\n]*\n)*?)\[\[\/sms\]\]$/gmi`,
             MOUNT('sms', ARG(1) + '<span class="pui-arg notranslate" translate="no" style="display:none;white-space:pre;">$2</span>')),
-        script('SMS início (contato salvo)', String.raw`/^\[\[sms:([^|\]]+)\|([^|\]]+)\|([^|\]]+)(?:\|[^\]]*)?\]\]$/gmi`,
+        script('SMS start (saved contact)', String.raw`/^\[\[sms:([^|\]]+)\|([^|\]]+)\|([^|\]]+)(?:\|[^\]]*)?\]\]$/gmi`,
             `${PHONE_OPEN}\n${HEADER_OPEN}${PFP_SPAN(44, 'margin:0 auto 6px auto;')}<b>$2</b><br><span style="color:#8e8e93;font-size:12px;">$3</span></div>\n<div style="padding:12px;">`),
-        script('SMS início', String.raw`/^\[\[sms:([^|\]]+)\|([^\]]+)\]\]$/gmi`,
+        script('SMS start', String.raw`/^\[\[sms:([^|\]]+)\|([^\]]+)\]\]$/gmi`,
             `${PHONE_OPEN}\n${HEADER_OPEN}${PFP_SPAN(44, 'margin:0 auto 6px auto;')}<b>$1</b><br><span style="color:#8e8e93;font-size:12px;">$2</span></div>\n<div style="padding:12px;">`),
-        script('Grupo início', String.raw`/^\[\[(?:grupo|group|gc):([^|\]]+)\|([^\]]+)\]\]$/gmi`,
+        script('Group start', String.raw`/^\[\[(?:grupo|group|gc):([^|\]]+)\|([^\]]+)\]\]$/gmi`,
             `${PHONE_OPEN}\n${HEADER_OPEN}<b>$1</b><br><span style="color:#8e8e93;font-size:12px;">$2</span></div>\n<div style="padding:12px;">`),
-        script('Mensagem recebida', '/^(?:<<|::) ?(.+)$/gm', `<div style="${BUBBLE_IN}margin:0 0 6px 0;max-width:75%;">$1</div>`),
-        script('Mensagem de alguém no grupo', '/^@([^:\\n]+): ?(.+)$/gm',
+        script('Message received', '/^(?:<<|::) ?(.+)$/gm', `<div style="${BUBBLE_IN}margin:0 0 6px 0;max-width:75%;">$1</div>`),
+        script('Group member message', '/^@([^:\\n]+): ?(.+)$/gm',
             `<div style="display:flex;align-items:flex-end;gap:6px;margin:0 0 8px 0;">${PFP_SPAN(28, 'flex-shrink:0;')}<div style="max-width:75%;"><div style="font-size:11px;line-height:14px;color:#8e8e93;margin:0 0 2px 10px;">$1</div><div style="${BUBBLE_IN}">$2</div></div></div>`),
-        script('Mensagem enviada', '/^>> ?(.+)$/gm', `<div style="${BUBBLE_OUT}">$1</div>`),
-        script('Fim SMS/Grupo', String.raw`/^\[\[\/(?:sms|grupo|group|gc)\]\]$/gmi`,
+        script('Message sent', '/^>> ?(.+)$/gm', `<div style="${BUBBLE_OUT}">$1</div>`),
+        script('SMS/Group end', String.raw`/^\[\[\/(?:sms|grupo|group|gc)\]\]$/gmi`,
             '<div style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div>\n</div>\n</div>'),
-        script('Resgate linhas',
+        script('Rescue lines',
             `/(?<=^(?:[^\\n·:<>\\[]{1,40}${RESCUE_TIME}|[^\\n]*<!--smsr-->)\\n(?:(?!Delivered$)[^\\n]*\\n)*)(?!Delivered$)(?!<)([^\\n]+)$(?=(?:\\n(?!Delivered$)[^\\n]*)*\\nDelivered$)/gm`,
             `<div style="${BUBBLE_IN}margin:0 0 6px 0;max-width:75%;">$1</div>`),
-        script('Resgate cabeçalho',
+        script('Rescue header',
             `/^([^\\n·:<>\\[]{1,40})(${RESCUE_TIME})$(?=(?:\\n(?!Delivered$)[^\\n]*)*\\nDelivered$)/gm`,
             `${PHONE_OPEN}${HEADER_OPEN}${PFP_SPAN(44, 'margin:0 auto 6px auto;')}<b>$1</b><br><span style="color:#8e8e93;font-size:12px;">$2</span></div><div style="padding:12px;"><!--smsr-->`),
-        script('Resgate fim', '/(?<=<\\/div>|<!--smsr-->)\\nDelivered$/gm',
+        script('Rescue end', '/(?<=<\\/div>|<!--smsr-->)\\nDelivered$/gm',
             '\n<div style="color:#8e8e93;font-size:11px;text-align:right;">Delivered</div></div></div>'),
-        script('Tela de bloqueio', String.raw`/^\[\[lock:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]\]\n((?:(?!\[\[\/lock\]\])[^\n]*\n)*?)\[\[\/lock\]\]$/gmi`,
+        script('Lock screen', String.raw`/^\[\[lock:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]\]\n((?:(?!\[\[\/lock\]\])[^\n]*\n)*?)\[\[\/lock\]\]$/gmi`,
             MOUNT('lock', ARG(1) + ARG(2) + ARG(3) + '<span class="pui-arg notranslate" translate="no" style="display:none;white-space:pre;">$4</span>')),
-        script('App de namoro', String.raw`/\[\[\s*(?:date|dating|tinder)\s*:\s*([^|\]]+)(?:\|([^|\]]*))?(?:\|([^|\]]*))?(?:\|([^\]]*))?\]\]/gi`,
+        script('Dating app', String.raw`/\[\[\s*(?:date|dating|tinder)\s*:\s*([^|\]]+)(?:\|([^|\]]*))?(?:\|([^|\]]*))?(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('date', ARG(1) + ARG(2) + ARG(3) + ARG(4))),
-        script('Ligação', String.raw`/\[\[\s*call\s*:\s*([^|\]]+?)\s*(?:\|\s*([^|\]]*?)\s*)?(?:\|\s*([^\]]*?)\s*)?\]\]/gi`,
+        script('Call', String.raw`/\[\[\s*call\s*:\s*([^|\]]+?)\s*(?:\|\s*([^|\]]*?)\s*)?(?:\|\s*([^\]]*?)\s*)?\]\]/gi`,
             MOUNT('call', ARG(1) + ARG(2) + ARG(3))),
-        script('Bloqueio', String.raw`/\[\[\s*(un)?block\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]+?)\s*)?\]\]/gi`,
+        script('Block', String.raw`/\[\[\s*(un)?block\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]+?)\s*)?\]\]/gi`,
             MOUNT('block', ARG(1) + ARG(2) + ARG(3))),
         script('Match', String.raw`/\[\[\s*match\s*:\s*([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('match', ARG(1) + ARG(2))),
-        script('Post no X', String.raw`/\[\[x:([^|\]]+)\|([^|\]]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
+        script('X post', String.raw`/\[\[x:([^|\]]+)\|([^|\]]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('x', ARG(1) + ARG(2) + ARG(3) + ARG(4))),
-        script('Post no insta', String.raw`/\[\[post:([^|\]]+)\|([^|\]]*)(?:\|([^\]]*))?\]\]/gi`,
+        script('Insta post', String.raw`/\[\[post:([^|\]]+)\|([^|\]]*)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('post', ARG(1) + ARG(2) + ARG(3))),
         script('Story', String.raw`/\[\[story:([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('story', ARG(1) + ARG(2))),
-        script('Perfil do insta', String.raw`/\[\[ig:([^\]]+)\]\]/gi`,
+        script('Insta profile', String.raw`/\[\[ig:([^\]]+)\]\]/gi`,
             MOUNT('ig', ARG(1))),
     ];
 }
@@ -1385,15 +1385,15 @@ Whenever a character reads, sends or shows something on a phone or computer, sho
 
 TEXT MESSAGES:
 [[sms 23:41]]
-@Simon: you up?
-@Jin: yeah
+@Theo: you up?
+@Mara: yeah
 [[/sms]]
 One line per text, each starting with @ and the real name of whoever sent it, always with the @. Never use >> or ::. The app draws the phone of the character whose scene it is: in your responses that is {{char}}'s phone, so {{char}}'s texts appear as sent and the others as received.
-Only when a single person texts, put who receives it after "sms:", like [[sms:Jin|23:41]] with only @Simon lines.
-A voice message is its own line: @Jin: [voice 0:14: exactly what she says in it] (the duration is optional).
-Sending a song is its own line: @Jin: [song: Song title — Artist] (a real song).
-A photo sent in a text chat is its own line: @Jin: [photo: what it shows]. A view-once photo: @Jin: [view once photo: what it shows]; once the other person has opened it, show it as [view once photo, opened]. Whoever receives a view-once photo only knows what it shows after opening it.
-If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Jin (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
+Only when a single person texts, put who receives it after "sms:", like [[sms:Mara|23:41]] with only @Theo lines.
+A voice message is its own line: @Mara: [voice 0:14: exactly what she says in it] (the duration is optional).
+Sending a song is its own line: @Mara: [song: Song title — Artist] (a real song).
+A photo sent in a text chat is its own line: @Mara: [photo: what it shows]. A view-once photo: @Mara: [view once photo: what it shows]; once the other person has opened it, show it as [view once photo, opened]. Whoever receives a view-once photo only knows what it shows after opening it.
+If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Mara (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
 GROUP CHATS:
 [[grupo:Group name|4 members]]
@@ -1419,18 +1419,18 @@ PHONE LOCK SCREEN (when someone looks at or lights up a locked phone):
 ! Instagram: sarahjenkins liked your photo
 [[/lock]]
 The ♪ line is a REAL, existing song by a real artist (one you are sure exists, e.g. the artist's well-known songs); never make up a title. If that person has a playlist listed under Accounts, prefer songs from it, but any real song fits.
-A notification that arrived earlier can carry its time: ! Simon (2h ago): text, or ! Simon (14:02): text. Without a time, the newest one shows as "now".
+A notification that arrived earlier can carry its time: ! Theo (2h ago): text, or ! Theo (14:02): text. Without a time, the newest one shows as "now".
 The ♪ line (music playing) and the ! lines (notifications, "Source: text") are optional. A source can be a person's name or an app (Instagram, X, Messages, WhatsApp, Spotify, Mail, Phone, Missed call, Calendar, Discord). No blank lines inside the block.
 
 DATING APP (one line each), only for people listed below as having a dating app profile.
 A profile someone is swiping on: [[date:Sarah]] (the app fills in her saved age, photos and bio).
 If that person's profile says something is not set yet, write the full tag once, inventing what is missing: [[date:Sarah|27|3 km away|bio written by her, in her own voice]]. The app saves it, so later [[date:Sarah]] is enough.
-A match: [[match:Jin|Simon]] (phone owner first, then the person they matched with).
+A match: [[match:Mara|Theo]] (phone owner first, then the person they matched with).
 Use the real character names, never the words Name, Phone owner or Other person.
 
-PHONE CALLS (one line, shown on the phone of the character whose scene it is): [[call:Jin|missed|2]] = 2 missed calls from Jin; [[call:Jin|incoming]] = Jin is calling right now; [[call:Jin|outgoing]] = calling Jin; [[call:Jin|ended|4:12]] = call with Jin ended after 4:12.
+PHONE CALLS (one line, shown on the phone of the character whose scene it is): [[call:Mara|missed|2]] = 2 missed calls from Mara; [[call:Mara|incoming]] = Mara is calling right now; [[call:Mara|outgoing]] = calling Mara; [[call:Mara|ended|4:12]] = call with Mara ended after 4:12.
 
-BLOCKING (one line): [[block:Jin|Simon]] = Jin blocks Simon's number; [[unblock:Jin|Simon]] = she unblocks him. A blocked person's texts and calls never reach the one who blocked them: on the blocked person's phone their new texts show as Not Delivered, and the other person gets no notification at all.
+BLOCKING (one line): [[block:Mara|Theo]] = Mara blocks Theo's number; [[unblock:Mara|Theo]] = she unblocks him. A blocked person's texts and calls never reach the one who blocked them: on the blocked person's phone their new texts show as Not Delivered, and the other person gets no notification at all.
 
 INSTAGRAM PROFILE: [[ig:Name]] alone on its own line. Only refer to what the profile contains, as described below.
 
@@ -1456,7 +1456,7 @@ async function applyAll(reload = true) {
     if (reload) {
         const ctx = getContext();
         if (ctx.chatId) await ctx.reloadCurrentChat();
-        toastr.success('Phone UI atualizado');
+        toastr.success('Phone UI updated');
     }
 }
 
@@ -1500,7 +1500,7 @@ async function uploadFile(file, maxSide) {
         return p.split('/').map(encodeURIComponent).join('/');
     } catch (e) {
         console.error('[PhoneUI] upload failed', e);
-        toastr.error('Não consegui subir a imagem');
+        toastr.error('Could not upload the image');
         return null;
     }
 }
@@ -1515,14 +1515,14 @@ function renderPeople() {
         const card = $(`
 <div class="pui-person">
   <div class="pui-row">
-    <div class="pui-pfp" title="Trocar foto de perfil"></div>
+    <div class="pui-pfp" title="Change profile picture"></div>
     <div class="pui-fields">
-      <input class="text_pole pui-name" placeholder="Nome (ex: Julia)">
-      <input class="text_pole pui-aliases" placeholder="Outros nomes, separados por vírgula">
-      <label class="pui-small pui-mine-row"><input type="checkbox" class="pui-on"> Ativa (desmarque pra tirar da história sem apagar)</label>
+      <input class="text_pole pui-name" placeholder="Name (e.g. Julia)">
+      <input class="text_pole pui-aliases" placeholder="Other names, comma separated">
+      <label class="pui-small pui-mine-row"><input type="checkbox" class="pui-on"> Active (untick to leave them out of the story without deleting)</label>
     </div>
-    <div class="menu_button fa-solid fa-chevron-down pui-open" title="Abrir"></div>
-    <div class="menu_button fa-solid fa-trash pui-del" title="Remover"></div>
+    <div class="menu_button fa-solid fa-chevron-down pui-open" title="Open"></div>
+    <div class="menu_button fa-solid fa-trash pui-del" title="Remove"></div>
   </div>
   <div class="pui-body" style="display:none;"></div>
 </div>`);
@@ -1535,7 +1535,7 @@ function renderPeople() {
         card.find('.pui-aliases').val((person.aliases || []).join(', ')).on('input', function () { person.aliases = this.value.split(',').map(x => x.trim()).filter(Boolean); changed(); });
         card.find('.pui-on').prop('checked', !person.off).on('change', function () { person.off = !this.checked; card.toggleClass('pui-person-off', !!person.off); changed(); });
         card.toggleClass('pui-person-off', !!person.off);
-        card.find('.pui-del').on('click', () => { if (!confirm(`Remover ${person.name || 'essa pessoa'}?`)) return; S().people.splice(idx, 1); renderPeople(); changed(); });
+        card.find('.pui-del').on('click', () => { if (!confirm(`Remove ${person.name || 'this person'}?`)) return; S().people.splice(idx, 1); renderPeople(); changed(); });
         const body = card.find('.pui-body');
         const open = openCards.has(idx);
         if (open) { body.show().append(renderBody(person)); card.find('.pui-open').removeClass('fa-chevron-down').addClass('fa-chevron-up'); }
@@ -1560,20 +1560,20 @@ function renderBody(person) {
     ensureDating(person);
     const app = (cls, icon, title, on) => `
 <div class="pui-app${on === false ? ' pui-off' : ''}">
-  <div class="pui-app-head">${on === undefined ? '' : `<input type="checkbox" class="pui-${cls}-on" title="Essa pessoa tem esse app?">`}<i class="${icon}"></i><b>${title}</b>${on === undefined ? '' : `<span class="pui-small pui-app-state">${on ? 'tem' : 'não tem'}</span>`}</div>
+  <div class="pui-app-head">${on === undefined ? '' : `<input type="checkbox" class="pui-${cls}-on" title="Does this person have this app?">`}<i class="${icon}"></i><b>${title}</b>${on === undefined ? '' : `<span class="pui-small pui-app-state">${on ? 'has it' : "doesn't have it"}</span>`}</div>
   <div class="pui-${cls}"></div>
 </div>`;
     const box = $(`
 <div class="pui-igbox">
-  ${app('phone', 'fa-solid fa-mobile-screen', 'Celular')}
+  ${app('phone', 'fa-solid fa-mobile-screen', 'Phone')}
   ${app('ig', 'fa-brands fa-instagram', 'Instagram', !!person.ig.enabled)}
   ${app('x', 'fa-brands fa-x-twitter', 'X / Twitter', !!person.x.enabled)}
-  ${app('dt', 'fa-solid fa-heart', 'App de namoro', !!person.dating.enabled)}
+  ${app('dt', 'fa-solid fa-heart', 'Dating app', !!person.dating.enabled)}
 </div>`);
     person.contacts = person.contacts || [];
-    const cbox = $(`<div><div class="pui-small">Contatos salvos no celular de ${esc(person.name || 'quem')} (quem + como salvou). Quem não estiver aqui, o bot escolhe e fica salvo.</div><div class="pui-contacts"></div><div class="menu_button pui-addcontact"><i class="fa-solid fa-plus"></i> Contato</div></div>`);
+    const cbox = $(`<div><div class="pui-small">Contacts saved in ${esc(person.name || 'this person')}'s phone (who + saved as). Anyone not listed here gets a name from the bot, and it is kept.</div><div class="pui-contacts"></div><div class="menu_button pui-addcontact"><i class="fa-solid fa-plus"></i> Contact</div></div>`);
     person.contacts.forEach((c, i) => {
-        const row = $(`<div class="pui-row"><input class="text_pole" style="flex:1;min-width:0;" placeholder="quem (ex: Simon)"><input class="text_pole" style="flex:1;min-width:0;" placeholder="salvo como (ex: ❤ ou unknown)"><div class="menu_button fa-solid fa-trash" title="Remover"></div></div>`);
+        const row = $(`<div class="pui-row"><input class="text_pole" style="flex:1;min-width:0;" placeholder="who (e.g. Theo)"><input class="text_pole" style="flex:1;min-width:0;" placeholder="saved as (e.g. ❤ or unknown)"><div class="menu_button fa-solid fa-trash" title="Remove"></div></div>`);
         row.find('input').eq(0).val(c.who || '').on('input', function () { c.who = this.value; changed(); });
         row.find('input').eq(1).val(c.as || '').on('input', function () { c.as = this.value; changed(); });
         row.find('.fa-trash').on('click', () => { person.contacts.splice(i, 1); renderPeople(); changed(); });
@@ -1581,26 +1581,26 @@ function renderBody(person) {
     });
     cbox.find('.pui-addcontact').on('click', () => { person.contacts.push({ who: '', as: '' }); renderPeople(); changed(); });
     box.find('.pui-phone').append(cbox);
-    box.find('.pui-phone').append(`<div class="pui-small" style="margin-top:6px;"><b>Músicas</b> (Spotify da tela de bloqueio)</div>`);
-    box.find('.pui-phone').append(`<textarea class="text_pole pui-playlist" rows="3" placeholder="Músicas que essa pessoa escuta (aparecem no Spotify da tela de bloqueio). Uma por linha: Música — Artista"></textarea>`);
+    box.find('.pui-phone').append(`<div class="pui-small" style="margin-top:6px;"><b>Songs</b> (lock screen music player)</div>`);
+    box.find('.pui-phone').append(`<textarea class="text_pole pui-playlist" rows="3" placeholder="Songs this person listens to (shown on the lock screen player). One per line: Song — Artist"></textarea>`);
     box.find('.pui-playlist').val(person.playlist || '').on('input', function () { person.playlist = this.value; changed(); });
-    box.find('.pui-phone').append(`<div class="pui-row"><div class="menu_button pui-csv"><i class="fa-solid fa-file-import"></i> Importar playlist (CSV)</div><div class="pui-small">do exportify.app</div></div>`);
+    box.find('.pui-phone').append(`<div class="pui-row"><div class="menu_button pui-csv"><i class="fa-solid fa-file-import"></i> Import playlist (CSV)</div><div class="pui-small">from exportify.app</div></div>`);
     box.find('.pui-csv').on('click', () => {
         const inp = document.createElement('input');
         inp.type = 'file'; inp.accept = '.csv,text/csv';
         inp.onchange = async () => {
             const f = inp.files?.[0]; if (!f) return;
             const songs = songsFromCsv(await f.text());
-            if (!songs.length) { toastr.warning('Não achei músicas nesse arquivo (precisa ter as colunas Track Name e Artist Name)'); return; }
+            if (!songs.length) { toastr.warning('No songs found in this file (it needs Track Name and Artist Name columns)'); return; }
             const have = new Set(String(person.playlist || '').split('\n').map(l => slug(l)).filter(Boolean));
             const add = songs.filter(x => !have.has(slug(x)));
             person.playlist = [String(person.playlist || '').trim(), ...add].filter(Boolean).join('\n');
             renderPeople(); changed();
-            toastr.success(`${add.length} músicas adicionadas`);
+            toastr.success(`${add.length} songs added`);
         };
         inp.click();
     });
-    box.find('.pui-phone').append(`<div class="pui-row"><div class="pui-wall" title="Wallpaper do celular"></div><div class="pui-small">Wallpaper da tela de bloqueio<br>(toque pra escolher)</div><div class="menu_button fa-solid fa-xmark pui-wall-del" title="Tirar wallpaper"></div></div>`);
+    box.find('.pui-phone').append(`<div class="pui-row"><div class="pui-wall" title="Phone wallpaper"></div><div class="pui-small">Lock screen wallpaper<br>(tap to choose)</div><div class="menu_button fa-solid fa-xmark pui-wall-del" title="Remove wallpaper"></div></div>`);
     box.find('.pui-wall').css('background-image', person.wallpaper ? `url("${person.wallpaper}")` : 'none').on('click', async () => {
         const [f] = await pickFiles(false); if (!f) return;
         const path = await uploadFile(f, 1400);
@@ -1613,15 +1613,15 @@ function renderBody(person) {
     if (person.ig.enabled) {
         const ig = $(`
 <div>
-  <div class="pui-grid2"><input class="text_pole" data-k="user" placeholder="@ do insta (sem @)"><input class="text_pole" data-k="display" placeholder="Nome exibido"></div>
-  <textarea class="text_pole" data-k="bio" rows="3" placeholder="Bio (uma linha por linha)"></textarea>
-  <div class="pui-grid3"><input class="text_pole" data-k="posts" placeholder="posts"><input class="text_pole" data-k="followers" placeholder="seguidores"><input class="text_pole" data-k="following" placeholder="seguindo"></div>
-  <input class="text_pole pui-hl" placeholder="Destaques, separados por vírgula (opcional)">
+  <div class="pui-grid2"><input class="text_pole" data-k="user" placeholder="Instagram handle (no @)"><input class="text_pole" data-k="display" placeholder="Display name"></div>
+  <textarea class="text_pole" data-k="bio" rows="3" placeholder="Bio (line by line)"></textarea>
+  <div class="pui-grid3"><input class="text_pole" data-k="posts" placeholder="posts"><input class="text_pole" data-k="followers" placeholder="followers"><input class="text_pole" data-k="following" placeholder="following"></div>
+  <input class="text_pole pui-hl" placeholder="Highlights, comma separated (optional)">
   <div class="pui-grid2">
-    <select class="text_pole" data-k="button"><option value="follow">Botão: Follow</option><option value="following">Botão: Following</option><option value="own">Botão: Edit profile</option></select>
-    <input class="text_pole" data-k="note" placeholder="Nota pro bot (opcional)">
+    <select class="text_pole" data-k="button"><option value="follow">Button: Follow</option><option value="following">Button: Following</option><option value="own">Button: Edit profile</option></select>
+    <input class="text_pole" data-k="note" placeholder="Note for the bot (optional)">
   </div>
-  <div class="pui-small pui-tag">perfil: [[ig:${esc(person.name)}]] · post: [[post:${esc(person.name)}|legenda]] · story: [[story:${esc(person.name)}|texto]]</div>
+  <div class="pui-small pui-tag">profile: [[ig:${esc(person.name)}]] · post: [[post:${esc(person.name)}|caption]] · story: [[story:${esc(person.name)}|text]]</div>
 </div>`);
         bindFields(ig, person.ig, changed);
         ig.find('.pui-hl').val((person.ig.highlights || []).join(', ')).on('input', function () { person.ig.highlights = this.value.split(',').map(x => x.trim()).filter(Boolean); changed(); });
@@ -1630,9 +1630,9 @@ function renderBody(person) {
     if (person.x.enabled) {
         const x = $(`
 <div>
-  <div class="pui-small">Deixe o @ vazio pro bot inventar um que combine (fica salvo aqui depois).</div>
-  <div class="pui-grid3"><input class="text_pole" data-k="user" placeholder="@ (vazio = bot escolhe)"><input class="text_pole" data-k="display" placeholder="Nome exibido"><input class="text_pole" data-k="followers" placeholder="seguidores"></div>
-  <div class="pui-small pui-tag">post: [[x:${esc(person.name)}|2m|texto]]</div>
+  <div class="pui-small">Leave the handle empty and the bot makes one up that fits (it is saved here afterwards).</div>
+  <div class="pui-grid3"><input class="text_pole" data-k="user" placeholder="@ (empty = bot picks)"><input class="text_pole" data-k="display" placeholder="Display name"><input class="text_pole" data-k="followers" placeholder="followers"></div>
+  <div class="pui-small pui-tag">post: [[x:${esc(person.name)}|2m|text]]</div>
 </div>`);
         bindFields(x, person.x, changed);
         box.find('.pui-x').append(x);
@@ -1641,16 +1641,16 @@ function renderBody(person) {
         const d = person.dating;
         const dt = $(`
 <div>
-  <div class="pui-grid3"><input class="text_pole" data-k="age" placeholder="idade"><input class="text_pole" data-k="dist" placeholder="distância (ex: 3 km away)"><input class="text_pole" data-k="job" placeholder="trabalho (opcional)"></div>
-  <textarea class="text_pole" data-k="bio" rows="2" placeholder="Bio do perfil"></textarea>
-  <div class="pui-small">Fotos do perfil (até 5, a primeira é a principal). Toque numa foto pra trocar.</div>
+  <div class="pui-grid3"><input class="text_pole" data-k="age" placeholder="age"><input class="text_pole" data-k="dist" placeholder="distance (e.g. 3 km away)"><input class="text_pole" data-k="job" placeholder="job (optional)"></div>
+  <textarea class="text_pole" data-k="bio" rows="2" placeholder="Profile bio"></textarea>
+  <div class="pui-small">Profile photos (up to 5, the first is the main one). Tap a photo to change it.</div>
   <div class="pui-dt-photos"></div>
-  <div class="pui-small pui-tag">perfil: [[date:${esc(person.name)}]] · match: [[match:Dono do celular|${esc(person.name)}]]</div>
+  <div class="pui-small pui-tag">profile: [[date:${esc(person.name)}]] · match: [[match:Phone owner|${esc(person.name)}]]</div>
 </div>`);
         bindFields(dt, d, changed);
         const strip = dt.find('.pui-dt-photos');
         d.photos.forEach((src, i) => {
-            const t = $(`<div class="pui-dt-thumb"><div class="pui-dt-del fa-solid fa-xmark" title="Remover"></div></div>`).css('background-image', `url("${src}")`);
+            const t = $(`<div class="pui-dt-thumb"><div class="pui-dt-del fa-solid fa-xmark" title="Remove"></div></div>`).css('background-image', `url("${src}")`);
             t.on('click', async e => {
                 if ($(e.target).hasClass('pui-dt-del')) { d.photos.splice(i, 1); renderPeople(); changed(); return; }
                 const [f] = await pickFiles(false); if (!f) return;
@@ -1660,7 +1660,7 @@ function renderBody(person) {
             strip.append(t);
         });
         if (d.photos.length < 5) {
-            const add = $('<div class="pui-dt-thumb pui-dt-add" title="Adicionar fotos"><i class="fa-solid fa-plus"></i></div>');
+            const add = $('<div class="pui-dt-thumb pui-dt-add" title="Add photos"><i class="fa-solid fa-plus"></i></div>');
             add.on('click', async () => {
                 const files = (await pickFiles(true)).slice(0, 5 - d.photos.length);
                 for (const f of files) { const path = await uploadFile(f, 1080); if (path) d.photos.push(path); }
@@ -1673,24 +1673,24 @@ function renderBody(person) {
     if (person.ig.enabled || person.x.enabled || person.dating?.enabled) {
         box.append($(`
 <div class="pui-app">
-  <div class="pui-app-head"><i class="fa-solid fa-images"></i><b>Fotos</b></div>
-  <div class="pui-small"><b>Perfil</b>: já estava postada antes da história (aparece no grid). <b>Posts</b> / <b>Stories</b> / <b>Posts e stories</b>: fica guardada pra ser postada. <b>App de namoro</b>: aparece no perfil do app de namoro (o bot lê a descrição). Uma foto nunca sai duas vezes no mesmo chat.</div>
+  <div class="pui-app-head"><i class="fa-solid fa-images"></i><b>Photos</b></div>
+  <div class="pui-small"><b>Profile</b>: already posted before the story (shows in the grid). <b>Posts</b> / <b>Stories</b> / <b>Posts and stories</b>: kept to be posted. <b>Dating app</b>: shows on the dating profile (the bot reads the description). A photo is never used twice in the same chat.</div>
   <div class="pui-photos"></div>
-  <div class="menu_button pui-addphoto"><i class="fa-solid fa-plus"></i> Adicionar fotos</div>
+  <div class="menu_button pui-addphoto"><i class="fa-solid fa-plus"></i> Add photos</div>
 </div>`));
     }
     const photos = box.find('.pui-photos');
     person.photos.forEach((ph, i) => {
         const row = $(`
 <div class="pui-photo">
-  <div class="pui-thumb" title="Trocar imagem"></div>
+  <div class="pui-thumb" title="Change image"></div>
   <div class="pui-photo-main">
-    <textarea class="text_pole" rows="2" placeholder="Descreva a foto pro bot (em inglês)"></textarea>
-    <select class="text_pole pui-use"><option value="profile">Perfil (já postada)</option><option value="post">Posts</option><option value="story">Stories</option><option value="any">Posts e stories</option><option value="dating">App de namoro</option></select>
+    <textarea class="text_pole" rows="2" placeholder="Describe the photo for the bot"></textarea>
+    <select class="text_pole pui-use"><option value="profile">Profile (already posted)</option><option value="post">Posts</option><option value="story">Stories</option><option value="any">Posts and stories</option><option value="dating">Dating app</option></select>
   </div>
   <div class="pui-photo-btns">
-    <div class="menu_button fa-solid fa-arrow-up" title="Subir"></div>
-    <div class="menu_button fa-solid fa-trash" title="Remover"></div>
+    <div class="menu_button fa-solid fa-arrow-up" title="Move up"></div>
+    <div class="menu_button fa-solid fa-trash" title="Remove"></div>
   </div>
 </div>`);
         row.find('.pui-thumb').css('background-image', ph.src ? `url("${ph.src}")` : 'none').on('click', async () => {
@@ -1707,7 +1707,7 @@ function renderBody(person) {
     box.find('.pui-addphoto').on('click', async () => {
         const files = await pickFiles(true);
         if (!files.length) return;
-        toastr.info(`Subindo ${files.length} foto(s)...`);
+        toastr.info(`Uploading ${files.length} photo(s)...`);
         for (const f of files) {
             const path = await uploadFile(f, 1080);
             if (path) person.photos.push({ id: newId(), src: path, desc: '', use: 'any' });
@@ -1731,26 +1731,26 @@ function settingsHtml() {
     <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
   </div>
   <div class="inline-drawer-content">
-    <label class="checkbox_label"><input type="checkbox" id="phone_ui_inject"> Mandar as instruções de celular pro bot</label>
-    <label class="checkbox_label"><input type="checkbox" id="phone_ui_remind"> Mandar o lembrete no fim do prompt</label>
+    <label class="checkbox_label"><input type="checkbox" id="phone_ui_inject"> Send the phone instructions to the bot</label>
+    <label class="checkbox_label"><input type="checkbox" id="phone_ui_remind"> Send the reminder at the end of the prompt</label>
     <div class="pui-grid2 pui-small">
-      <label>Profundidade das instruções <input type="number" min="0" max="50" class="text_pole" id="phone_ui_idepth"></label>
-      <label>Profundidade do lembrete <input type="number" min="0" max="50" class="text_pole" id="phone_ui_rdepth"></label>
+      <label>Instructions depth <input type="number" min="0" max="50" class="text_pole" id="phone_ui_idepth"></label>
+      <label>Reminder depth <input type="number" min="0" max="50" class="text_pole" id="phone_ui_rdepth"></label>
     </div>
     <hr>
-    <b>Ícones dos apps</b>
-    <div class="pui-small">Toque pra escolher o ícone de cada app (aparece nas notificações da tela de bloqueio e no player). Sem ícone, usa um desenho simples.</div>
+    <b>App icons</b>
+    <div class="pui-small">Tap to choose each app's icon (used in lock screen notifications and the player). Without one, a simple drawing is used.</div>
     <div id="phone_ui_icons" class="pui-icons"></div>
     <hr>
-    <div class="pui-small">Toque na bolinha pra trocar a foto de perfil e na setinha pra abrir os apps de cada pessoa (celular, Instagram, X, app de namoro) e marcar quais ela tem.</div>
+    <div class="pui-small">Tap the circle to change the profile picture, and the arrow to open each person's apps (phone, Instagram, X, dating app) and tick the ones they have.</div>
     <div id="phone_ui_people"></div>
     <div class="pui-row">
-      <div class="menu_button" id="phone_ui_add"><i class="fa-solid fa-user-plus"></i> Adicionar pessoa</div>
-      <div class="menu_button" id="phone_ui_apply"><i class="fa-solid fa-check"></i> Aplicar e recarregar chat</div>
+      <div class="menu_button" id="phone_ui_add"><i class="fa-solid fa-user-plus"></i> Add person</div>
+      <div class="menu_button" id="phone_ui_apply"><i class="fa-solid fa-check"></i> Apply and reload chat</div>
     </div>
     <div class="pui-row">
-      <div class="menu_button" id="phone_ui_import"><i class="fa-solid fa-file-import"></i> Importar</div>
-      <div class="menu_button" id="phone_ui_export"><i class="fa-solid fa-file-export"></i> Exportar</div>
+      <div class="menu_button" id="phone_ui_import"><i class="fa-solid fa-file-import"></i> Import</div>
+      <div class="menu_button" id="phone_ui_export"><i class="fa-solid fa-file-export"></i> Export</div>
     </div>
   </div>
 </div>`;
@@ -1782,8 +1782,8 @@ function bindSettings() {
             try {
                 const data = JSON.parse(await f.text());
                 const people = Array.isArray(data) ? data : data.people;
-                if (!Array.isArray(people)) throw new Error('formato inválido');
-                const replace = !s.people.length || confirm('Substituir as pessoas atuais pelas do arquivo?\n\nOK = substituir\nCancelar = juntar (quem tiver o mesmo nome é atualizado)');
+                if (!Array.isArray(people)) throw new Error('invalid format');
+                const replace = !s.people.length || confirm('Replace the current people with the ones in the file?\n\nOK = replace\nCancel = merge (people with the same name are updated)');
                 const incoming = people.map(migratePerson);
                 if (replace) s.people = incoming;
                 else for (const p of incoming) {
@@ -1791,8 +1791,8 @@ function bindSettings() {
                     if (i >= 0) s.people[i] = p; else s.people.push(p);
                 }
                 renderPeople(); await applyAll(true);
-                toastr.success(`${incoming.length} pessoa(s) importada(s)`);
-            } catch (e) { console.error(e); toastr.error('Arquivo inválido'); }
+                toastr.success(`${incoming.length} person(s) imported`);
+            } catch (e) { console.error(e); toastr.error('Invalid file'); }
         };
         input.click();
     });
@@ -1800,12 +1800,12 @@ function bindSettings() {
     renderIcons();
 }
 
-const ICON_LIST = [['instagram', 'Instagram'], ['x', 'X'], ['spotify', 'Spotify'], ['messages', 'Mensagens'], ['whatsapp', 'WhatsApp'], ['phone', 'Telefone'], ['mail', 'Mail'], ['gmail', 'Gmail'], ['discord', 'Discord'], ['tinder', 'Tinder'], ['calendar', 'Calendário']];
+const ICON_LIST = [['instagram', 'Instagram'], ['x', 'X'], ['spotify', 'Spotify'], ['messages', 'Messages'], ['whatsapp', 'WhatsApp'], ['phone', 'Phone'], ['mail', 'Mail'], ['gmail', 'Gmail'], ['discord', 'Discord'], ['tinder', 'Dating'], ['calendar', 'Calendar']];
 function renderIcons() {
     const s = S(); s.icons = s.icons || {};
     const box = $('#phone_ui_icons').empty();
     for (const [key, label] of ICON_LIST) {
-        const tile = $(`<div class="pui-icon-tile"><div class="pui-icon-img"></div><span>${label}</span><div class="pui-icon-del fa-solid fa-xmark" title="Tirar"></div></div>`);
+        const tile = $(`<div class="pui-icon-tile"><div class="pui-icon-img"></div><span>${label}</span><div class="pui-icon-del fa-solid fa-xmark" title="Remove"></div></div>`);
         tile.find('.pui-icon-img').html(appIcon(key, 44)).on('click', async () => {
             const [f] = await pickFiles(false); if (!f) return;
             const path = await uploadFile(f, 256);
@@ -1838,7 +1838,7 @@ function cleanField(v) { return String(v ?? '').replace(/[|\]\[]/g, ' ').replace
 
 function openComposer() {
     const people = activePeople();
-    if (!people.length) { toastr.warning('Adicione pessoas no painel 📱 Phone UI primeiro'); return; }
+    if (!people.length) { toastr.warning('Add people in the 📱 Phone UI panel first'); return; }
     const ctx = getContext();
     const me = findPerson(ctx.name1) || people[0];
     const state = { type: 'post', person: me, photo: 'random' };
@@ -1846,49 +1846,49 @@ function openComposer() {
     const box = $(`
 <div id="pui_composer" class="pui-modal-bg">
   <div class="pui-modal">
-    <div class="pui-row" style="justify-content:space-between;"><b>📱 Postar</b><div class="menu_button fa-solid fa-xmark pui-close"></div></div>
+    <div class="pui-row" style="justify-content:space-between;"><b>📱 Phone</b><div class="menu_button fa-solid fa-xmark pui-close"></div></div>
     <div class="pui-tabs">
-      <div class="menu_button" data-t="post">Post insta</div>
+      <div class="menu_button" data-t="post">Insta post</div>
       <div class="menu_button" data-t="story">Story</div>
-      <div class="menu_button" data-t="x">Post no X</div>
-      <div class="menu_button" data-t="sms">Mensagem</div>
-      <div class="menu_button" data-t="call">Ligação</div>
+      <div class="menu_button" data-t="x">X post</div>
+      <div class="menu_button" data-t="sms">Message</div>
+      <div class="menu_button" data-t="call">Call</div>
     </div>
     <div class="pui-msgbox" style="display:none;">
-      <label class="pui-small">Com quem</label>
+      <label class="pui-small">With who</label>
       <select class="text_pole pui-to"></select>
-      <div class="pui-call-only"><label class="pui-small">Tipo</label>
-        <select class="text_pole pui-calltype"><option value="missed">Ligação perdida (dele/dela)</option><option value="incoming">Ligando agora pra mim</option><option value="outgoing">Eu ligando</option><option value="ended">Ligação encerrada</option></select>
-        <input class="text_pole pui-callextra" placeholder="quantas perdidas (ex: 3) ou duração (ex: 4:12)"></div>
-      <div class="pui-sms-only"><label class="pui-small">Horário (opcional)</label>
-        <input class="text_pole pui-time" placeholder="ex: 23:41">
-        <label class="pui-small">Suas mensagens, uma por linha</label>
+      <div class="pui-call-only"><label class="pui-small">Type</label>
+        <select class="text_pole pui-calltype"><option value="missed">Missed call (from them)</option><option value="incoming">Calling me right now</option><option value="outgoing">Me calling</option><option value="ended">Call ended</option></select>
+        <input class="text_pole pui-callextra" placeholder="how many missed (e.g. 3) or length (e.g. 4:12)"></div>
+      <div class="pui-sms-only"><label class="pui-small">Time (optional)</label>
+        <input class="text_pole pui-time" placeholder="e.g. 23:41">
+        <label class="pui-small">Your messages, one per line</label>
         <textarea class="text_pole pui-lines" rows="4"></textarea>
         <div class="pui-row" style="gap:6px;flex-wrap:wrap;">
-          <div class="menu_button pui-attach"><i class="fa-solid fa-image"></i> Foto</div>
-          <div class="menu_button pui-song-btn"><i class="fa-solid fa-music"></i> Música</div>
-          <label class="pui-small" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="pui-once"> visualização única</label>
+          <div class="menu_button pui-attach"><i class="fa-solid fa-image"></i> Photo</div>
+          <div class="menu_button pui-song-btn"><i class="fa-solid fa-music"></i> Song</div>
+          <label class="pui-small" style="display:flex;align-items:center;gap:4px;"><input type="checkbox" class="pui-once"> view once</label>
         </div>
         <div class="pui-attach-grid" style="display:none;"></div>
         <div class="pui-song-box" style="display:none;margin-top:6px;">
-          <input class="text_pole pui-song-in" placeholder="Música — Artista">
+          <input class="text_pole pui-song-in" placeholder="Song — Artist">
           <div class="pui-song-list" style="max-height:160px;overflow:auto;"></div></div></div>
     </div>
     <div class="pui-postbox">
-    <label class="pui-small">Quem posta</label>
+    <label class="pui-small">Who posts</label>
     <select class="text_pole pui-who"></select>
-    <label class="pui-small pui-photo-label">Foto</label>
+    <label class="pui-small pui-photo-label">Photo</label>
     <div class="pui-pick"></div>
-    <label class="pui-small pui-cap-label">Legenda</label>
+    <label class="pui-small pui-cap-label">Caption</label>
     <textarea class="text_pole pui-cap" rows="2"></textarea>
     <div class="pui-grid3 pui-stats">
-      <input class="text_pole pui-likes" placeholder="curtidas">
-      <input class="text_pole pui-comments" placeholder="comentários">
+      <input class="text_pole pui-likes" placeholder="likes">
+      <input class="text_pole pui-comments" placeholder="comments">
       <input class="text_pole pui-more" placeholder="reposts">
     </div>
-    <div class="pui-small pui-hint">Números em branco: a extensão inventa.</div>
+    <div class="pui-small pui-hint">Leave numbers blank and the extension makes them up.</div>
     </div>
-    <div class="menu_button pui-insert" style="margin-top:8px;"><i class="fa-solid fa-paper-plane"></i> Colocar na mensagem</div>
+    <div class="menu_button pui-insert" style="margin-top:8px;"><i class="fa-solid fa-paper-plane"></i> Add to message</div>
   </div>
 </div>`);
     people.forEach((p, i) => box.find('.pui-who').append(`<option value="${i}">${esc(p.name)}</option>`));
@@ -1928,7 +1928,7 @@ function openComposer() {
         if (grid.is(':visible')) { grid.hide(); return; }
         box.find('.pui-song-box').hide();
         grid.empty().css({ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px', marginTop: '6px' });
-        const newBtn = $('<div class="menu_button" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin:0;" title="Foto nova"><i class="fa-solid fa-plus"></i></div>');
+        const newBtn = $('<div class="menu_button" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;margin:0;" title="New photo"><i class="fa-solid fa-plus"></i></div>');
         newBtn.on('click', async () => {
             const [file] = await pickFiles(false); if (!file || !me) return;
             const path = await uploadFile(file, 1080); if (!path) return;
@@ -1957,24 +1957,24 @@ function openComposer() {
         box.find('.pui-call-only').toggle(t === 'call'); box.find('.pui-sms-only').toggle(t === 'sms');
         box.find('.pui-postbox').toggle(!phone);
         if (phone) return;
-        box.find('.pui-cap-label').text(t === 'story' ? 'Texto por cima (opcional)' : t === 'x' ? 'Texto do post' : 'Legenda');
+        box.find('.pui-cap-label').text(t === 'story' ? 'Text on top (optional)' : t === 'x' ? 'Post text' : 'Caption');
         box.find('.pui-more').attr('placeholder', t === 'x' ? 'reposts' : t === 'post' ? '' : '').toggle(t === 'x');
         box.find('.pui-stats, .pui-hint').toggle(t !== 'story');
-        box.find('.pui-comments').attr('placeholder', t === 'x' ? 'respostas' : 'comentários');
+        box.find('.pui-comments').attr('placeholder', t === 'x' ? 'replies' : 'comments');
         const kind = t === 'story' ? 'story' : 'post';
         const free = availablePhotos(state.person, kind);
         const pick = box.find('.pui-pick').empty();
         const opts = [];
-        if (t === 'x') opts.push(['none', 'Sem foto']);
-        if (free.length) opts.push(['random', 'Sorteada']);
+        if (t === 'x') opts.push(['none', 'No photo']);
+        if (free.length) opts.push(['random', 'Random']);
         if (!free.some(f => f.id === state.photo) && !opts.some(o => o[0] === state.photo)) state.photo = opts[0]?.[0] || 'none';
         for (const [v, label] of opts) pick.append($(`<div class="pui-opt" data-v="${v}">${label}</div>`));
         for (const f of free) pick.append($(`<div class="pui-opt pui-opt-img" data-v="${f.id}" title="${esc(f.desc)}"></div>`).css('background-image', `url("${f.src}")`));
-        if (!opts.length && !free.length) pick.append(`<div class="pui-small">${esc(state.person.name)} não tem fotos livres pra ${t === 'story' ? 'stories' : 'posts'}. Adicione no painel.</div>`);
+        if (!opts.length && !free.length) pick.append(`<div class="pui-small">${esc(state.person.name)} has no free photos for ${t === 'story' ? 'stories' : 'posts'}. Add some in the panel.</div>`);
         pick.find('.pui-opt').removeClass('pui-active').filter(`[data-v="${state.photo}"]`).addClass('pui-active');
         pick.find('.pui-opt').on('click', function () { state.photo = this.dataset.v; render(); });
         const chosen = free.find(f => f.id === state.photo);
-        box.find('.pui-photo-label').text(chosen?.desc ? `Foto: ${chosen.desc}` : 'Foto');
+        box.find('.pui-photo-label').text(chosen?.desc ? `Photo: ${chosen.desc}` : 'Photo');
     };
     const defPhoto = () => (state.type === 'x' ? 'none' : 'random');
     box.find('.pui-tabs .menu_button').on('click', function () { state.type = this.dataset.t; state.photo = defPhoto(); render(); });
@@ -1985,13 +1985,13 @@ function openComposer() {
         const t = state.type; const p = state.person;
         if (t === 'sms' || t === 'call') {
             const to = box.find('.pui-to').val();
-            if (!to) { toastr.warning('Adicione mais pessoas no painel'); return; }
+            if (!to) { toastr.warning('Add more people in the panel'); return; }
             if (t === 'call') {
                 const ty = box.find('.pui-calltype').val(); const ex = cleanField(box.find('.pui-callextra').val());
                 insertAtCursor(`[[call:${to}|${ty}${ex ? '|' + ex : ''}]]`);
             } else {
                 const lines = String(box.find('.pui-lines').val() || '').split('\n').map(cleanField).filter(Boolean);
-                if (!lines.length) { toastr.warning('Escreva pelo menos uma mensagem'); return; }
+                if (!lines.length) { toastr.warning('Write at least one message'); return; }
                 const tm = cleanField(box.find('.pui-time').val());
                 insertAtCursor(`[[sms:${to}${tm ? '|' + tm : ''}]]\n` + lines.map(l => `@${me.name}: ${l}`).join('\n') + '\n[[/sms]]');
             }
@@ -2011,7 +2011,7 @@ function openComposer() {
             const st = [likes && `${likes} likes`, com && `${com} comments`].filter(Boolean).join(', ');
             tag = `[[post:${name}|${cap}${st ? '|' + st : ''}]]`;
         } else {
-            if (!cap && !id) { toastr.warning('Escreva o texto ou escolha uma foto'); return; }
+            if (!cap && !id) { toastr.warning('Write the text or pick a photo'); return; }
             const st = [likes && `${likes} likes`, more && `${more} reposts`, com && `${com} replies`].filter(Boolean).join(', ');
             tag = `[[x:${name}|now|${cap || ' '}${st ? '|' + st : ''}]]`;
         }
@@ -2032,7 +2032,7 @@ function placeComposerBtn() {
         btn.tabIndex = 0;
         btn.addEventListener('click', openComposer);
     }
-    // ao lado dos botões de cima (ex.: o cachorrinho do Guided Generations)
+    // next to the top buttons (e.g. the Guided Generations dog)
     const dog = document.querySelector('#send_form .fa-dog');
     const sib = dog ? (dog.closest('button, .menu_button, [class*="button"]') || dog) : null;
     if (sib && sib.parentElement) {

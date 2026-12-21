@@ -13,7 +13,7 @@
 #phone_ui_settings .pui-photo-btns { display: flex; flex-direction: column; gap: 2px; }
 #phone_ui_settings .pui-dirty { outline: 2px solid #de7670; }
 
-/* aspas dentro dos cards na cor normal do texto */
+/* quotes inside cards use the normal text colour */
 .mes_text div[style*="background:#000"] q,
 .mes_text div[style*="background:#000"] q * { color: inherit !important; font-style: inherit !important; font-weight: inherit !important; }
 
@@ -41,7 +41,7 @@
 #phone_ui_settings .pui-icon-img { cursor: pointer; }
 #phone_ui_settings .pui-icon-del { position: absolute; top: -4px; right: 4px; font-size: 0.9em; cursor: pointer; opacity: 0.8; }
 
-/* seções de apps por pessoa */
+/* app sections per person */
 #phone_ui_settings .pui-app { border: 1px solid var(--SmartThemeBorderColor); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 #phone_ui_settings .pui-app-head { display: flex; align-items: center; gap: 8px; }
 #phone_ui_settings .pui-app-head input { margin: 0; }
