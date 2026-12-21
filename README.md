@@ -21,7 +21,7 @@ If you were using your own regex scripts or prompt toggles for phone screens, tu
   - **X / Twitter**: handle, display name and followers. It can (and should) be different from Instagram. Leave the handle empty and the bot invents one that fits the character in their first X post; the extension saves it here.
   - **Dating app**: age, distance, job, bio and up to 5 profile photos (the first one is the main photo). Photos in the photo bank can also be marked **Dating app**: they show on the dating profile and the bot reads their descriptions.
   - **Photos** (Instagram and X): add several at once and write a short description for each one, preferably in English (it is only for the bot, never shown as a caption). Choose what each photo is for: **Profile** (already posted before the story, shown on the grid), **Posts**, **Stories**, or **Posts and stories**. A photo never comes out twice in the same chat.
-- **App icons**: tap each app (Instagram, X, Spotify, WhatsApp…) to upload its icon. They are used in lock screen notifications and the music player. Without one, a simple drawn icon is used.
+- **App icons**: the extension comes with icons for Instagram, X, Spotify, Messages, Phone, WhatsApp, Mail, Gmail, Discord, Tinder and Calendar, used in lock screen notifications and the music player. Tap an app to use your own icon instead.
 - **Apply and reload chat**: use it after editing. The button is highlighted when there are unsaved changes.
 - **Import / Export**: saves and loads everyone in a `.json` file. Handy for backups or for moving to another ST.
 - **Instructions and reminder**: the extension already teaches the bot all the tags. Depth controls where they go in the prompt.
