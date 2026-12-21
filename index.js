@@ -497,7 +497,7 @@ function recentPartner(name, body, msg) {
 //   [photo: what it shows]   [view once photo]   [view once photo, opened]
 function smsBody(text) {
     const t = String(text || '').trim();
-    // [voice 0:14: what is said]  /  [voice message]  /  [áudio: …]
+    // [voice 0:14: what is said]  /  [voice message]
     const vm = t.match(/^\[\s*(?:voice(?:\s*(?:message|note|memo))?|audio|áudio|mensagem de voz)\s*(\d{1,2}:\d{2})?\s*(?::\s*([^\]]*))?\]$/i);
     if (vm) {
         const said = (vm[2] || '').trim();
@@ -512,7 +512,7 @@ function smsBody(text) {
             + (said ? `<span style="font-size:12px;line-height:16px;opacity:.75;font-style:italic;">“${esc(said)}”</span>` : '')
             + `</span>`;
     }
-    // [song: Title — Artist]  /  [música: …]  /  [music: …]
+    // [song: Title — Artist]  /  [music: …]
     const sg = t.match(/^\[\s*(?:song|music|música|musica|spotify)\s*:\s*([^\]]+)\]$/i);
     if (sg) {
         const [t0, a0] = sg[1].split(/\s+[—–-]\s+/);
