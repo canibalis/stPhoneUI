@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS = {
     injectReminder: true,
     reminderDepth: 1,
     icons: {},
+    descPerMinute: 2,
+    descMax: 10,
     people: [],
 };
 
@@ -1487,6 +1489,43 @@ function resizeToBase64(file, maxSide) {
         img.src = URL.createObjectURL(file);
     });
 }
+/* ---------- reading photos with the model (SillyTavern's Image Captioning) ---------- */
+const descPrompt = name => `This photo was posted by ${name || 'the person'}. Describe it in ONE short sentence of at most 20 words, in English. If a person is in it, they are ${name || 'the poster'}: start with "${name || 'They'}," and say what they wear, what they are doing and where (e.g. "${name || 'Sarah'}, in an oversized white t-shirt, taking a mirror selfie by the dining table."). If nobody is in it, just say what is shown. No mood, no lighting, no "young woman", no hair or body descriptions, no tattoos.`;
+async function photoDataUrl(src) {
+    let res = null;
+    try { res = await fetch(src); } catch { /* try through the proxy */ }
+    if ((!res || !res.ok) && /^https?:/i.test(src)) res = await fetch('/proxy/' + src);
+    if (!res || !res.ok) throw new Error("couldn't open the image");
+    const blob = await res.blob();
+    return await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(blob); });
+}
+let captionWarned = false;
+async function describePhoto(ph, name) {
+    const { getMultimodalCaption } = await import('../../shared.js');
+    const data = await photoDataUrl(ph.src);
+    const text = String(await getMultimodalCaption(data, descPrompt(name)) || '').trim().replace(/^["']|["']$/g, '');
+    if (text) ph.desc = text;
+    return text;
+}
+async function describeMany(list, name) {
+    let n = 0;
+    const perMin = Math.max(1, Number(S().descPerMinute) || 2);
+    const max = Math.max(1, Number(S().descMax) || 10);
+    if (list.length > max) { toastr.info(`Describing only ${max} now (limit per run). Click again later for the rest.`, '', { timeOut: 8000 }); list = list.slice(0, max); }
+    for (const [i, ph] of list.entries()) {
+        // proxies often allow only a few requests per minute: space them out when describing many
+        if (i > 0) { toastr.info(`Photo ${i + 1} of ${list.length}...`, '', { timeOut: 3000 }); await new Promise(r => setTimeout(r, Math.ceil(60000 / perMin) + 500)); }
+        try { if (await describePhoto(ph, name)) n++; renderPeople(); changed(); }
+        catch (e) {
+            console.error('[PhoneUI] describe', e);
+            if (!captionWarned) { captionWarned = true; toastr.warning(`Couldn't describe it: ${String(e?.message || e).slice(0, 300)}`, 'Image Captioning', { timeOut: 15000 }); }
+            break;
+        }
+    }
+    if (n) toastr.success(`${n} photo(s) described`);
+    captionWarned = false;
+}
+
 /* ---------- Pinterest board import (board RSS through SillyTavern's CORS proxy) ---------- */
 function boardRss(url) {
     const m = String(url || '').trim().match(/pinterest\.[a-z.]+\/([^/?#\s]+)\/([^/?#\s]+)/i);
@@ -1710,6 +1749,7 @@ function renderBody(person) {
   <div class="pui-photos"></div>
   <div class="menu_button pui-addphoto"><i class="fa-solid fa-plus"></i> Add photos</div>
   <div class="menu_button pui-pin"><i class="fa-brands fa-pinterest"></i> Import from Pinterest</div>
+  <div class="menu_button pui-descall"><i class="fa-solid fa-wand-magic-sparkles"></i> Describe the ones without a description</div>
 </div>`));
     }
     const photos = box.find('.pui-photos');
@@ -1722,6 +1762,7 @@ function renderBody(person) {
     <select class="text_pole pui-use"><option value="profile">Profile (already posted)</option><option value="post">Posts</option><option value="story">Stories</option><option value="any">Posts and stories</option><option value="dating">Dating app</option></select>
   </div>
   <div class="pui-photo-btns">
+    <div class="menu_button fa-solid fa-wand-magic-sparkles pui-desc1" title="Describe with AI"></div>
     <div class="menu_button fa-solid fa-arrow-up" title="Move up"></div>
     <div class="menu_button fa-solid fa-trash" title="Remove"></div>
   </div>
@@ -1735,6 +1776,7 @@ function renderBody(person) {
         row.find('.pui-use').val(photoUse(ph)).on('change', function () { ph.use = this.value; delete ph.posted; changed(); });
         row.find('.fa-arrow-up').on('click', () => { if (!i) return; [person.photos[i - 1], person.photos[i]] = [person.photos[i], person.photos[i - 1]]; renderPeople(); changed(); });
         row.find('.fa-trash').on('click', () => { person.photos.splice(i, 1); renderPeople(); changed(); });
+        row.find('.pui-desc1').on('click', () => { toastr.info('Describing...'); describeMany([ph], person.name); });
         photos.append(row);
     });
     box.find('.pui-addphoto').on('click', async () => {
@@ -1746,6 +1788,11 @@ function renderBody(person) {
             if (path) person.photos.push({ id: newId(), src: path, desc: '', use: 'any' });
         }
         renderPeople(); changed();
+    });
+    box.find('.pui-descall').on('click', () => {
+        const list = person.photos.filter(p => p.src && !String(p.desc || '').trim());
+        if (!list.length) { toastr.info('All photos already have a description'); return; }
+        toastr.info(`Describing ${list.length} photo(s)...`); describeMany(list, person.name);
     });
     box.find('.pui-pin').on('click', async () => {
         const url = prompt('Link to a Pinterest board, e.g. https://www.pinterest.com/yourname/board-name/');
@@ -1791,8 +1838,15 @@ function settingsHtml() {
       <label>Reminder depth <input type="number" min="0" max="50" class="text_pole" id="phone_ui_rdepth"></label>
     </div>
     <hr>
+    <b>Reading photos (AI)</b>
+    <div class="pui-small">Uses SillyTavern's Image Captioning extension (set it to a model that can see images). Each photo described costs one request, like a message, and chat messages count toward the same proxy limit, so leave some room.</div>
+    <div class="pui-grid2 pui-small">
+      <label>Photos per minute <input type="number" min="1" max="30" class="text_pole" id="phone_ui_rpm"></label>
+      <label>Max per run <input type="number" min="1" max="200" class="text_pole" id="phone_ui_maxdesc"></label>
+    </div>
+    <hr>
     <b>App icons</b>
-    <div class="pui-small">Tap to choose each app's icon (used in lock screen notifications and the player). Without one, a simple drawing is used.</div>
+    <div class="pui-small">Icons used in lock screen notifications and the music player. Tap one to use your own instead.</div>
     <div id="phone_ui_icons" class="pui-icons"></div>
     <hr>
     <div class="pui-small">Tap the circle to change the profile picture, and the arrow to open each person's apps (phone, Instagram, X, dating app) and tick the ones they have.</div>
@@ -1815,6 +1869,8 @@ function bindSettings() {
     $('#phone_ui_remind').prop('checked', s.injectReminder).on('change', function () { s.injectReminder = this.checked; changed(); });
     $('#phone_ui_idepth').val(s.instructionsDepth).on('input', function () { s.instructionsDepth = Number(this.value); changed(); });
     $('#phone_ui_rdepth').val(s.reminderDepth).on('input', function () { s.reminderDepth = Number(this.value); changed(); });
+    $('#phone_ui_rpm').val(s.descPerMinute ?? 2).on('input', function () { s.descPerMinute = Math.max(1, Number(this.value) || 1); saveSettingsDebounced(); });
+    $('#phone_ui_maxdesc').val(s.descMax ?? 10).on('input', function () { s.descMax = Math.max(1, Number(this.value) || 1); saveSettingsDebounced(); });
     $('#phone_ui_add').on('click', () => {
         s.people.push({ name: '', aliases: [], pfp: '', ig: emptyIg('', false), x: emptyX('', false), dating: emptyDating(false), photos: [] });
         openCards.add(s.people.length - 1);
