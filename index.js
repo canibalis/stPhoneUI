@@ -87,6 +87,10 @@ function esc(text) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/\$/g, '＄');
 }
+// @mentions and #hashtags in blue, like the real apps (text must already be escaped)
+function tagsHtml(escaped, color) {
+    return String(escaped).replace(/(^|[^\w&@])([@#][\p{L}\p{N}_.]*[\p{L}\p{N}_])/gu, `$1<span style="color:${color};">$2</span>`);
+}
 function slug(name) {
     return String(name ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 }
@@ -836,7 +840,7 @@ function renderX(nameRaw, time, text, statsText, seed, photoId) {
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 17)}${n ? fmt(n) : ''}</span>`;
     return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:12px 16px;margin:8px auto;${FONT}">`
         + `<div style="display:flex;gap:10px;align-items:center;font-size:15px;line-height:20px;">${pfpHtml(person, display, 36)}<div style="min-width:0;display:flex !important;flex-direction:column !important;"><b style="display:block !important;">${esc(display)}</b><div translate="no" class="notranslate" style="display:block !important;visibility:visible !important;opacity:1 !important;color:#71767b !important;font-size:15px !important;line-height:20px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(user)} · ${esc(time || 'now')}</div></div></div>`
-        + (text ? `<div style="font-size:15px;line-height:21px;margin:10px 0;white-space:pre-wrap;">${esc(text)}</div>` : '<div style="height:10px;"></div>')
+        + (text ? `<div style="font-size:15px;line-height:21px;margin:10px 0;white-space:pre-wrap;">${tagsHtml(esc(text), '#1d9bf0')}</div>` : '<div style="height:10px;"></div>')
         + (xph?.src ? `<img src="${esc(xph.src)}" alt="" style="display:block;width:100%;max-height:520px;object-fit:cover;border-radius:16px;border:1px solid #2f3336;margin:0 0 10px;background:#16181c;">` : '')
         + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;border-top:1px solid #2f3336;padding-top:8px;flex-wrap:wrap;gap:6px;">`
         + stat('reply', st.replies) + stat('repost', st.reposts) + stat('like', st.likes) + stat('views', st.views) + `<span style="display:inline-flex;gap:12px;">${stat('save', st.saves)}${SVG(ICON.share, 17)}</span>`
@@ -856,7 +860,7 @@ function renderPost(nameRaw, id, caption, statsText) {
         + `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:14px;font-weight:600;">${pfpHtml(person, nameRaw, 32)}${esc(user)}</div>`
         + img
         + `<div style="display:flex;gap:14px;align-items:center;padding:10px 12px 4px;">${SVG(ICON.like, 24)}${SVG(ICON.comment, 24)}${SVG(ICON.send, 24)}<span style="margin-left:auto;">${SVG(ICON.save, 24)}</span></div>`
-        + `<div style="padding:0 12px 12px;font-size:14px;line-height:19px;"><b>${fmt(st.likes)} likes</b>${caption ? `<br><b>${esc(user)}</b> ${esc(caption)}` : ''}`
+        + `<div style="padding:0 12px 12px;font-size:14px;line-height:19px;"><b>${fmt(st.likes)} likes</b>${caption ? `<br><b>${esc(user)}</b> ${tagsHtml(esc(caption), '#e0f1ff')}` : ''}`
         + (st.replies ? `<br><span style="color:#a8a8a8;">View all ${fmt(st.replies)} comments</span>` : '')
         + '</div></div>';
 }
@@ -1106,7 +1110,7 @@ function renderProfile(nameRaw) {
     const ig = person.ig;
     const { feed, added } = profileFeed(person);
     const cells = feed.slice(0, 12).map(p => `<img src="${esc(p.src)}" alt="" style="display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#1a1a1a;">`).join('');
-    const bio = [`<b>${esc(ig.display || person.name)}</b>`, ...String(ig.bio || '').split('\n').filter(Boolean).map(esc)].join('<br>');
+    const bio = [`<b>${esc(ig.display || person.name)}</b>`, ...String(ig.bio || '').split('\n').filter(Boolean).map(l => tagsHtml(esc(l), '#e0f1ff'))].join('<br>');
     const hl = (ig.highlights || []).filter(Boolean);
     const posts = fmt(parseCount(ig.posts) + added);
     return `<div style="max-width:420px;background:#000;color:#f5f5f5;border:1px solid #262626;border-radius:12px;margin:8px auto;${FONT}overflow:hidden;">`
