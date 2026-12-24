@@ -204,3 +204,7 @@ Paste this into a message, swapping the names for your characters':
 - Names that aren't in the panel show their initial instead of a picture.
 - Photos are saved in your ST's `user/images/PhoneUI` folder. The exported file only stores their paths, not the images.
 - Quotes inside the cards use the normal text color instead of the theme's dialogue color.
+
+## Credits
+
+Made by [canibalis](https://github.com/canibalis).
