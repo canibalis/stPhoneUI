@@ -208,7 +208,3 @@ Paste this into a message, swapping the names for your characters':
 ## Credits
 
 Made by [canibalis](https://github.com/canibalis).
-
-## Credits
-
-Made by [canibalis](https://github.com/canibalis).
