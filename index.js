@@ -1402,10 +1402,10 @@ A photo sent in a text chat is its own line: @Mara: [photo: what it shows]. A vi
 If the phone owner does not have the other person's number saved (a stranger, a new number, someone they never saved), write it as [[sms:Mara (unknown)|23:41]]: the app shows a phone number with the grey default picture. Once they save the number, use the name they saved it under instead, and the app remembers it.
 
 GROUP CHATS:
-[[grupo:Group name|4 members]]
+[[group:Group name|4 members]]
 @Name: message from that member
 >> message sent by the phone owner
-[[/grupo]]
+[[/group]]
 One message per line, no blank lines inside the block, one blank line before and after it.
 
 X POST (one line): [[x:Name|time|post text|stats]]
@@ -1447,7 +1447,7 @@ ${profiles}${done.length ? `Already posted in this chat (when anyone looks at th
 }
 
 const REMINDER = `<phone_reminder>
-Phone content in this response must use the tags, never HTML and never plain lines: [[sms time]] / @Sender: message / [[/sms]], [[grupo:...]] / @Name: / [[/grupo]], [[x:Name|time|text|stats]], [[post:Name|caption|stats]], [[story:Name|text]], [[ig:Name]], [[lock:Owner|time|date]] ... [[/lock]], [[date:Name]], [[match:Owner|Name]], [[block:Who|Target]], [[call:Name|missed/incoming/outgoing/ended]]. No blank lines inside message blocks.
+Phone content in this response must use the tags, never HTML and never plain lines: [[sms time]] / @Sender: message / [[/sms]], [[group:...]] / @Name: / [[/group]], [[x:Name|time|text|stats]], [[post:Name|caption|stats]], [[story:Name|text]], [[ig:Name]], [[lock:Owner|time|date]] ... [[/lock]], [[date:Name]], [[match:Owner|Name]], [[block:Who|Target]], [[call:Name|missed/incoming/outgoing/ended]]. No blank lines inside message blocks.
 </phone_reminder>`;
 
 function syncPrompt() {

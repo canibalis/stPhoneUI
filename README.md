@@ -91,13 +91,13 @@ One line on its own, or inside an SMS block (then the notice appears at that poi
 ### Group chat
 
 ```
-[[grupo:Group name|4 members]]
+[[group:Group name|4 members]]
 @Name: message from someone in the group
 >> sent message
-[[/grupo]]
+[[/group]]
 ```
 
-`group` and `gc` also work instead of `grupo`.
+`grupo` and `gc` also work instead of `group`.
 
 For texts and groups: one message per line, **no blank lines** inside the block, and one blank line before and after it.
 
@@ -179,11 +179,11 @@ Paste this into a message, swapping the names for your characters':
 >> no
 [[/sms]]
 
-[[grupo:squad|3 members]]
+[[group:squad|3 members]]
 @Ana: who's coming tonight
 @Leo: me
 >> maybe
-[[/grupo]]
+[[/group]]
 
 [[x:Ana|2m|coffee first, people later|8 likes]]
 
