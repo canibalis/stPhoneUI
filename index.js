@@ -837,6 +837,10 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
     const display = x?.display || person?.name || nameRaw;
     const user = x?.user || slug(nameRaw);
     const st = fillStats(parseStats(statsText), x?.followers || '150', seed, 'x');
+    // replies are seen by fewer people than the post: the post's views always stay above theirs
+    const replyLikes = replies.map((r, i) => xReplyLikes(r, `${seed}|r${i}`));
+    const topLikes = Math.max(0, ...replyLikes);
+    if (st.views < topLikes * 15) st.views = topLikes * 15 + Math.round(seeded(seed + '|v')() * topLikes * 10);
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 17)}${n ? fmt(n) : ''}</span>`;
     return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:12px 16px;margin:8px auto;${FONT}">`
         + `<div style="display:flex;gap:10px;align-items:center;font-size:15px;line-height:20px;">${pfpHtml(person, display, 36)}<div style="min-width:0;display:flex !important;flex-direction:column !important;"><b style="display:block !important;">${esc(display)}</b><div translate="no" class="notranslate" style="display:block !important;visibility:visible !important;opacity:1 !important;color:#71767b !important;font-size:15px !important;line-height:20px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(user)} · ${esc(time || 'now')}</div></div></div>`
@@ -845,7 +849,7 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
         + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;border-top:1px solid #2f3336;padding-top:8px;flex-wrap:wrap;gap:6px;">`
         + stat('reply', Math.max(st.replies, replies.length)) + stat('repost', st.reposts) + stat('like', st.likes) + stat('views', st.views) + `<span style="display:inline-flex;gap:12px;">${stat('save', st.saves)}${SVG(ICON.share, 17)}</span>`
         + '</div>'
-        + replies.map((r, i) => xReplyRow(r, `${seed}|r${i}`, replies[i + 1]?.thread)).join('')
+        + replies.map((r, i) => xReplyRow(r, `${seed}|r${i}`, replies[i + 1]?.thread, replyLikes[i], st.views)).join('')
         + '</div>';
 }
 
@@ -854,13 +858,19 @@ function xHandle(nameRaw) {
     const p = findPerson(nameRaw);
     return (p?.x?.enabled && p.x.user) || slug(nameRaw);
 }
-function xReplyRow(r, seed, threadNext) {
+function xReplyLikes(r, seed) {
+    const given = parseStats(r.likes);
+    if (given.likes != null) return given.likes;
+    if (/^\s*\d+\s*$/.test(r.likes || '')) return Number(r.likes);
+    return Math.round(seeded(String(seed))() * 40);
+}
+function xReplyRow(r, seed, threadNext, likes, postViews) {
     const person = findPerson(r.name);
     const x = person?.x?.enabled ? person.x : null;
     const display = x?.display || person?.name || r.name;
     const given = parseStats(r.likes);
-    const rnd = seeded(String(seed));
-    const likes = given.likes ?? (/^\s*\d+\s*$/.test(r.likes || '') ? Number(r.likes) : Math.round(rnd() * 40));
+    const rnd = seeded(String(seed)); rnd();
+    const views = Math.max(likes * 3, Math.min(Math.round(likes * (20 + rnd() * 20)), Math.round(postViews * (0.15 + rnd() * 0.5))), 1);
     const answers = given.replies ?? (threadNext ? 1 + Math.floor(rnd() * 3) : (rnd() < 0.3 ? 1 + Math.floor(rnd() * 2) : 0));
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 15)}${n ? fmt(n) : ''}</span>`;
     // a line down from the avatar joins a reply to the one answering it
@@ -870,7 +880,7 @@ function xReplyRow(r, seed, threadNext) {
         + `<div style="min-width:0;flex:1;padding-bottom:10px;">`
         + `<div translate="no" class="notranslate" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${esc(display)}</b> <span style="color:#71767b !important;">@${esc(xHandle(r.name))} · ${esc(r.time || 'now')}</span></div>`
         + `<div style="margin:2px 0 8px;white-space:pre-wrap;">${tagsHtml(esc(r.text || ''), '#1d9bf0')}</div>`
-        + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;">${stat('reply', answers)}${stat('repost', 0)}${stat('like', likes)}${stat('views', Math.round(likes * (20 + rnd() * 30)))}<span style="display:inline-flex;gap:12px;">${SVG(ICON.save, 15)}${SVG(ICON.share, 15)}</span></div>`
+        + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;">${stat('reply', answers)}${stat('repost', 0)}${stat('like', likes)}${stat('views', views)}<span style="display:inline-flex;gap:12px;">${SVG(ICON.save, 15)}${SVG(ICON.share, 15)}</span></div>`
         + '</div></div>';
 }
 
