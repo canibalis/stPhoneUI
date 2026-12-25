@@ -828,7 +828,25 @@ function photoById(id) {
     return null;
 }
 
-function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
+// numbers from the first time a post or reply showed up in this chat; later copies reuse them,
+// so the bot rewriting the post in a new message with other numbers doesn't make them jump around
+let xMemSave = null;
+function xMemory(key, mesNum, fresh) {
+    const ctx = getContext();
+    const meta = ctx.chatMetadata;
+    if (!meta || !Number.isFinite(mesNum)) return fresh;
+    const mem = meta.phone_ui_x || (meta.phone_ui_x = {});
+    const k = String(key).slice(0, 240);
+    const old = mem[k];
+    if (old && old.m < mesNum) return old.v;
+    if (!old || old.m > mesNum || JSON.stringify(old.v) !== JSON.stringify(fresh)) {
+        mem[k] = { m: mesNum, v: fresh };
+        clearTimeout(xMemSave);
+        xMemSave = setTimeout(() => { try { ctx.saveMetadata?.(); } catch { /* not saved this time */ } }, 1500);
+    }
+    return fresh;
+}
+function renderX(nameRaw, time, text, statsText, seed, photoId, replies = [], mesNum = NaN) {
     const person = findPerson(nameRaw);
     const xph = photoId ? photoById(photoId)?.photo : null;
     if (xph && isPhotoDesc(text, xph)) text = '';
@@ -836,9 +854,9 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
     const x = person?.x?.enabled ? person.x : null;
     const display = x?.display || person?.name || nameRaw;
     const user = x?.user || slug(nameRaw);
-    const st = fillStats(parseStats(statsText), x?.followers || '150', seed, 'x');
+    const st = { ...xMemory(`p|${seed}`, mesNum, fillStats(parseStats(statsText), x?.followers || '150', seed, 'x')) };
     // replies are seen by fewer people than the post: the post's views always stay above theirs
-    const replyLikes = replies.map(r => xReplyLikes(r, `${seed}|${r.name}|${r.text}`));
+    const replyLikes = replies.map(r => xMemory(`r|${seed}|${r.name}|${r.text}`, mesNum, xReplyLikes(r, `${seed}|${r.name}|${r.text}`)));
     const replyViews = replies.map((r, i) => { const v = seeded(`${seed}|${r.name}|${r.text}|v`)(); return Math.max(replyLikes[i] * 3, Math.round(replyLikes[i] * (20 + v * 20)), 1); });
     const topViews = Math.max(0, ...replyViews);
     if (st.views < topViews * 1.4) st.views = Math.round(topViews * (1.4 + seeded(seed + '|v')() * 0.6));
@@ -1190,7 +1208,7 @@ function fillMounts(root = document) {
                     replies.push({ name: ra[0].replace(/^[>↳]\s*/, ''), time: ra[1], text: ra[2], likes: ra[3], thread });
                     m.style.display = 'none'; m.dataset.puiDone = '1';
                 }
-                html = renderX(n, a[1], a[2], a[3], `${a[0]}|${a[2]}`, id, replies);
+                html = renderX(n, a[1], a[2], a[3], `${a[0]}|${a[2]}`, id, replies, mesId === '' ? NaN : Number(mesId));
             }
             if (type === 'reply') { el.style.display = 'none'; el.dataset.puiDone = '1'; return; }
             if (type === 'post') { const [n, id] = a[0].split('#'); html = renderPost(n, id || existingPostId(n, a[1]), a[1], a[2]); }
