@@ -838,9 +838,10 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
     const user = x?.user || slug(nameRaw);
     const st = fillStats(parseStats(statsText), x?.followers || '150', seed, 'x');
     // replies are seen by fewer people than the post: the post's views always stay above theirs
-    const replyLikes = replies.map((r, i) => xReplyLikes(r, `${seed}|r${i}`));
-    const topLikes = Math.max(0, ...replyLikes);
-    if (st.views < topLikes * 15) st.views = topLikes * 15 + Math.round(seeded(seed + '|v')() * topLikes * 10);
+    const replyLikes = replies.map(r => xReplyLikes(r, `${seed}|${r.name}|${r.text}`));
+    const replyViews = replies.map((r, i) => { const v = seeded(`${seed}|${r.name}|${r.text}|v`)(); return Math.max(replyLikes[i] * 3, Math.round(replyLikes[i] * (20 + v * 20)), 1); });
+    const topViews = Math.max(0, ...replyViews);
+    if (st.views < topViews * 1.4) st.views = Math.round(topViews * (1.4 + seeded(seed + '|v')() * 0.6));
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 17)}${n ? fmt(n) : ''}</span>`;
     return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:12px 16px;margin:8px auto;${FONT}">`
         + `<div style="display:flex;gap:10px;align-items:center;font-size:15px;line-height:20px;">${pfpHtml(person, display, 36)}<div style="min-width:0;display:flex !important;flex-direction:column !important;"><b style="display:block !important;">${esc(display)}</b><div translate="no" class="notranslate" style="display:block !important;visibility:visible !important;opacity:1 !important;color:#71767b !important;font-size:15px !important;line-height:20px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(user)} · ${esc(time || 'now')}</div></div></div>`
@@ -849,7 +850,7 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
         + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;border-top:1px solid #2f3336;padding-top:8px;flex-wrap:wrap;gap:6px;">`
         + stat('reply', Math.max(st.replies, replies.length)) + stat('repost', st.reposts) + stat('like', st.likes) + stat('views', st.views) + `<span style="display:inline-flex;gap:12px;">${stat('save', st.saves)}${SVG(ICON.share, 17)}</span>`
         + '</div>'
-        + replies.map((r, i) => xReplyRow(r, `${seed}|r${i}`, replies[i + 1]?.thread, replyLikes[i], st.views)).join('')
+        + replies.map((r, i) => xReplyRow(r, `${seed}|${r.name}|${r.text}`, replies[i + 1]?.thread, replyLikes[i], replyViews[i], i === 0)).join('')
         + '</div>';
 }
 
@@ -864,18 +865,17 @@ function xReplyLikes(r, seed) {
     if (/^\s*\d+\s*$/.test(r.likes || '')) return Number(r.likes);
     return Math.round(seeded(String(seed))() * 40);
 }
-function xReplyRow(r, seed, threadNext, likes, postViews) {
+function xReplyRow(r, seed, threadNext, likes, views, first) {
     const person = findPerson(r.name);
     const x = person?.x?.enabled ? person.x : null;
     const display = x?.display || person?.name || r.name;
     const given = parseStats(r.likes);
     const rnd = seeded(String(seed)); rnd();
-    const views = Math.max(likes * 3, Math.min(Math.round(likes * (20 + rnd() * 20)), Math.round(postViews * (0.15 + rnd() * 0.5))), 1);
     const answers = given.replies ?? (threadNext ? 1 + Math.floor(rnd() * 3) : (rnd() < 0.3 ? 1 + Math.floor(rnd() * 2) : 0));
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 15)}${n ? fmt(n) : ''}</span>`;
     // a line down from the avatar joins a reply to the one answering it
     const line = threadNext ? '<div style="flex:1;width:2px;background:#333639;margin:4px auto 0;"></div>' : '';
-    return `<div style="display:flex;gap:10px;font-size:15px;line-height:20px;padding:${r.thread ? '2px' : '12px'} 0 0;${r.thread ? '' : 'border-top:1px solid #2f3336;margin-top:' + (seed.endsWith('r0') ? '10px' : '0') + ';'}">`
+    return `<div style="display:flex;gap:10px;font-size:15px;line-height:20px;padding:${r.thread ? '2px' : '12px'} 0 0;${r.thread ? '' : 'border-top:1px solid #2f3336;margin-top:' + (first ? '10px' : '0') + ';'}">`
         + `<div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:36px;">${pfpHtml(person, display, 36)}${line}</div>`
         + `<div style="min-width:0;flex:1;padding-bottom:10px;">`
         + `<div translate="no" class="notranslate" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${esc(display)}</b> <span style="color:#71767b !important;">@${esc(xHandle(r.name))} · ${esc(r.time || 'now')}</span></div>`
@@ -1182,7 +1182,7 @@ function fillMounts(root = document) {
                     replies.push({ name: ra[0].replace(/^[>↳]\s*/, ''), time: ra[1], text: ra[2], likes: ra[3], thread });
                     m.style.display = 'none'; m.dataset.puiDone = '1';
                 }
-                html = renderX(n, a[1], a[2], a[3], `${mesId}|${a[0]}|${a[2]}`, id, replies);
+                html = renderX(n, a[1], a[2], a[3], `${a[0]}|${a[2]}`, id, replies);
             }
             if (type === 'reply') { el.style.display = 'none'; el.dataset.puiDone = '1'; return; }
             if (type === 'post') { const [n, id] = a[0].split('#'); html = renderPost(n, id || existingPostId(n, a[1]), a[1], a[2]); }
