@@ -842,9 +842,14 @@ function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
     const replyViews = replies.map((r, i) => { const v = seeded(`${seed}|${r.name}|${r.text}|v`)(); return Math.max(replyLikes[i] * 3, Math.round(replyLikes[i] * (20 + v * 20)), 1); });
     const topViews = Math.max(0, ...replyViews);
     if (st.views < topViews * 1.4) st.views = Math.round(topViews * (1.4 + seeded(seed + '|v')() * 0.6));
-    // each reply means a few more people saw the post: likes and reposts only go up, a little
-    st.likes += replies.reduce((n, r, i) => n + 1 + Math.floor(seeded(`${seed}|${r.name}|${r.text}|l`)() * 3), 0);
-    st.reposts += Math.floor(replies.length / 3);
+    // each reply means more people saw the post: a random jump up, the same every time for that reply, never down
+    for (const r of replies) {
+        const g = seeded(`${seed}|${r.name}|${r.text}|grow`);
+        const [gl, gv, gr] = [g(), g(), g()];
+        st.likes = Math.round(st.likes * (1 + gl * 0.5)) + Math.floor(gl * 25);
+        st.views = Math.round(st.views * (1 + gv * 0.6)) + Math.floor(gv * 300);
+        st.reposts = Math.round(st.reposts * (1 + gr * 0.4)) + Math.floor(gr * 4);
+    }
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 17)}${n ? fmt(n) : ''}</span>`;
     return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:12px 16px;margin:8px auto;${FONT}">`
         + `<div style="display:flex;gap:10px;align-items:center;font-size:15px;line-height:20px;">${pfpHtml(person, display, 36)}<div style="min-width:0;display:flex !important;flex-direction:column !important;"><b style="display:block !important;">${esc(display)}</b><div translate="no" class="notranslate" style="display:block !important;visibility:visible !important;opacity:1 !important;color:#71767b !important;font-size:15px !important;line-height:20px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@${esc(user)} · ${esc(time || 'now')}</div></div></div>`
