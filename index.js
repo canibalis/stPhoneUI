@@ -847,6 +847,30 @@ function renderX(nameRaw, time, text, statsText, seed, photoId) {
         + '</div></div>';
 }
 
+// a reply under an X post: [[reply:Name|time|text|likes]]
+function xHandle(nameRaw) {
+    const p = findPerson(nameRaw);
+    return (p?.x?.enabled && p.x.user) || slug(nameRaw);
+}
+function renderXReply(nameRaw, time, text, likesText, toName, seed) {
+    const person = findPerson(nameRaw);
+    const x = person?.x?.enabled ? person.x : null;
+    const display = x?.display || person?.name || nameRaw;
+    const user = xHandle(nameRaw);
+    const given = parseStats(likesText);
+    const r = seeded(String(seed));
+    const likes = given.likes ?? (/^\s*\d+\s*$/.test(likesText || '') ? Number(likesText) : Math.round(r() * 40));
+    const replies = given.replies ?? (r() < 0.35 ? 1 + Math.floor(r() * 3) : 0);
+    const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 15)}${n ? fmt(n) : ''}</span>`;
+    return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:10px 16px;margin:4px auto;${FONT}">`
+        + `<div style="display:flex;gap:10px;font-size:15px;line-height:20px;">${pfpHtml(person, display, 32)}<div style="min-width:0;flex:1;">`
+        + `<div translate="no" class="notranslate" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${esc(display)}</b> <span style="color:#71767b !important;">@${esc(user)} · ${esc(time || 'now')}</span></div>`
+        + (toName ? `<div translate="no" class="notranslate" style="color:#71767b !important;font-size:14px;line-height:18px;">Replying to <span style="color:#1d9bf0;">@${esc(xHandle(toName))}</span></div>` : '')
+        + `<div style="margin:4px 0 8px;white-space:pre-wrap;">${tagsHtml(esc(text || ''), '#1d9bf0')}</div>`
+        + `<div style="display:flex;justify-content:space-between;max-width:330px;font-size:13px;color:#71767b;">${stat('reply', replies)}${stat('repost', 0)}${stat('like', likes)}${SVG(ICON.share, 15)}</div>`
+        + '</div></div></div>';
+}
+
 function renderPost(nameRaw, id, caption, statsText) {
     const person = findPerson(nameRaw);
     const ph = id ? photoById(id)?.photo : null;
@@ -1128,12 +1152,18 @@ function renderProfile(nameRaw) {
 function fillMounts(root = document) {
     root.querySelectorAll('.mes_text [class*="pui-mount"]').forEach(el => {
         if (el.dataset.puiDone === '1') return;
-        const type = (el.className.match(/pui-(x|post|story|ig|lock|date|match|sms|block|call)\b/) || [])[1];
+        const type = (el.className.match(/pui-(x|reply|post|story|ig|lock|date|match|sms|block|call)\b/) || [])[1];
         const a = [...el.querySelectorAll('[class*="pui-arg"]')].map(s => (s.textContent || '').trim());
         const mesId = el.closest('.mes')?.getAttribute('mesid') ?? '';
         let html = null;
         try {
-            if (type === 'x') { const [n, id] = a[0].split('#'); html = renderX(n, a[1], a[2], a[3], `${mesId}|${a[0]}|${a[2]}`, id); }
+            if (type === 'x') { el.dataset.puiTo = a[0]; const [n, id] = a[0].split('#'); html = renderX(n, a[1], a[2], a[3], `${mesId}|${a[0]}|${a[2]}`, id); }
+            if (type === 'reply') {
+                const mounts = [...(el.closest('.mes_text') || root).querySelectorAll('[class*="pui-mount"]')];
+                const op = mounts.slice(0, mounts.indexOf(el)).reverse().find(m => /pui-x\b/.test(m.className));
+                const toName = op ? ((op.querySelector('[class*="pui-arg"]')?.textContent || op.dataset.puiTo || '').trim().split(/[#@]/)[0]) : '';
+                html = renderXReply(a[0], a[1], a[2], a[3], toName, `${mesId}|${a[0]}|${a[2]}`);
+            }
             if (type === 'post') { const [n, id] = a[0].split('#'); html = renderPost(n, id || existingPostId(n, a[1]), a[1], a[2]); }
             if (type === 'story') { const [n, id] = a[0].split('#'); html = renderStory(n, id, a[1]); }
             if (type === 'ig') html = renderProfile(a[0]);
@@ -1303,6 +1333,8 @@ function staticScripts() {
             MOUNT('match', ARG(1) + ARG(2))),
         script('X post', String.raw`/\[\[x:([^|\]]+)\|([^|\]]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('x', ARG(1) + ARG(2) + ARG(3) + ARG(4))),
+        script('X reply', String.raw`/\[\[(?:x-?reply|reply|resposta):([^|\]]+)\|([^|\]]*)\|([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
+            MOUNT('reply', ARG(1) + ARG(2) + ARG(3) + ARG(4))),
         script('Insta post', String.raw`/\[\[post:([^|\]]+)\|([^|\]]*)(?:\|([^\]]*))?\]\]/gi`,
             MOUNT('post', ARG(1) + ARG(2) + ARG(3))),
         script('Story', String.raw`/\[\[story:([^|\]]+)(?:\|([^\]]*))?\]\]/gi`,
@@ -1411,6 +1443,9 @@ One message per line, no blank lines inside the block, one blank line before and
 X POST (one line): [[x:Name|time|post text|stats]]
 Example: [[x:Gaz|2m|morning run done. legs gone.|14 likes, 2 reposts, 1 reply, 300 views, 1 bookmark]]
 Stats are optional; leave them out unless the numbers matter to the story.
+REPLIES to that X post: one line each, right under it: [[reply:Name|time|reply text|likes]]
+Example: [[reply:Soap|1m|you call that a run|12]]
+Anyone can reply (people with no account in the story too). Likes are optional.
 
 INSTAGRAM PHOTO POST (one line): [[post:Name|caption|stats]]
 Example: [[post:Julia|soho never sleeps|212 likes, 9 comments]]
