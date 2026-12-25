@@ -107,7 +107,7 @@ For texts and groups: one message per line, **no blank lines** inside the block,
 [[x:Name|2m|post text|12 likes, 3 reposts, 1 reply, 400 views, 2 bookmarks]]
 ```
 
-**Replies:** put `[[reply:Name|time|reply text|likes]]` lines right under an X post. They show as replies with "Replying to @…". Anyone can reply, even people who aren't in the panel; likes are optional.
+**Replies:** put `[[reply:Name|time|reply text|likes]]` lines right under an X post (no blank lines between them) and they show inside the post, like the replies under a tweet. To answer the reply above instead of the post, put `>` before the name (`[[reply:>Name|...]]`) and the two get joined by a thread line. Anyone can reply, even people who aren't in the panel; likes are optional.
 
 X posts can carry a photo too: use the 📱 button and pick one.
 

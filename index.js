@@ -828,7 +828,7 @@ function photoById(id) {
     return null;
 }
 
-function renderX(nameRaw, time, text, statsText, seed, photoId) {
+function renderX(nameRaw, time, text, statsText, seed, photoId, replies = []) {
     const person = findPerson(nameRaw);
     const xph = photoId ? photoById(photoId)?.photo : null;
     if (xph && isPhotoDesc(text, xph)) text = '';
@@ -843,8 +843,10 @@ function renderX(nameRaw, time, text, statsText, seed, photoId) {
         + (text ? `<div style="font-size:15px;line-height:21px;margin:10px 0;white-space:pre-wrap;">${tagsHtml(esc(text), '#1d9bf0')}</div>` : '<div style="height:10px;"></div>')
         + (xph?.src ? `<img src="${esc(xph.src)}" alt="" style="display:block;width:100%;max-height:520px;object-fit:cover;border-radius:16px;border:1px solid #2f3336;margin:0 0 10px;background:#16181c;">` : '')
         + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;border-top:1px solid #2f3336;padding-top:8px;flex-wrap:wrap;gap:6px;">`
-        + stat('reply', st.replies) + stat('repost', st.reposts) + stat('like', st.likes) + stat('views', st.views) + `<span style="display:inline-flex;gap:12px;">${stat('save', st.saves)}${SVG(ICON.share, 17)}</span>`
-        + '</div></div>';
+        + stat('reply', Math.max(st.replies, replies.length)) + stat('repost', st.reposts) + stat('like', st.likes) + stat('views', st.views) + `<span style="display:inline-flex;gap:12px;">${stat('save', st.saves)}${SVG(ICON.share, 17)}</span>`
+        + '</div>'
+        + replies.map((r, i) => xReplyRow(r, `${seed}|r${i}`, replies[i + 1]?.thread)).join('')
+        + '</div>';
 }
 
 // a reply under an X post: [[reply:Name|time|text|likes]]
@@ -852,23 +854,24 @@ function xHandle(nameRaw) {
     const p = findPerson(nameRaw);
     return (p?.x?.enabled && p.x.user) || slug(nameRaw);
 }
-function renderXReply(nameRaw, time, text, likesText, toName, seed) {
-    const person = findPerson(nameRaw);
+function xReplyRow(r, seed, threadNext) {
+    const person = findPerson(r.name);
     const x = person?.x?.enabled ? person.x : null;
-    const display = x?.display || person?.name || nameRaw;
-    const user = xHandle(nameRaw);
-    const given = parseStats(likesText);
-    const r = seeded(String(seed));
-    const likes = given.likes ?? (/^\s*\d+\s*$/.test(likesText || '') ? Number(likesText) : Math.round(r() * 40));
-    const replies = given.replies ?? (r() < 0.35 ? 1 + Math.floor(r() * 3) : 0);
+    const display = x?.display || person?.name || r.name;
+    const given = parseStats(r.likes);
+    const rnd = seeded(String(seed));
+    const likes = given.likes ?? (/^\s*\d+\s*$/.test(r.likes || '') ? Number(r.likes) : Math.round(rnd() * 40));
+    const answers = given.replies ?? (threadNext ? 1 + Math.floor(rnd() * 3) : (rnd() < 0.3 ? 1 + Math.floor(rnd() * 2) : 0));
     const stat = (icon, n) => `<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">${SVG(ICON[icon], 15)}${n ? fmt(n) : ''}</span>`;
-    return `<div style="max-width:560px;background:#000;color:#e7e9ea;border:1px solid #2f3336;border-radius:16px;padding:10px 16px;margin:4px auto;${FONT}">`
-        + `<div style="display:flex;gap:10px;font-size:15px;line-height:20px;">${pfpHtml(person, display, 32)}<div style="min-width:0;flex:1;">`
-        + `<div translate="no" class="notranslate" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${esc(display)}</b> <span style="color:#71767b !important;">@${esc(user)} · ${esc(time || 'now')}</span></div>`
-        + (toName ? `<div translate="no" class="notranslate" style="color:#71767b !important;font-size:14px;line-height:18px;">Replying to <span style="color:#1d9bf0;">@${esc(xHandle(toName))}</span></div>` : '')
-        + `<div style="margin:4px 0 8px;white-space:pre-wrap;">${tagsHtml(esc(text || ''), '#1d9bf0')}</div>`
-        + `<div style="display:flex;justify-content:space-between;max-width:330px;font-size:13px;color:#71767b;">${stat('reply', replies)}${stat('repost', 0)}${stat('like', likes)}${SVG(ICON.share, 15)}</div>`
-        + '</div></div></div>';
+    // a line down from the avatar joins a reply to the one answering it
+    const line = threadNext ? '<div style="flex:1;width:2px;background:#333639;margin:4px auto 0;"></div>' : '';
+    return `<div style="display:flex;gap:10px;font-size:15px;line-height:20px;padding:${r.thread ? '2px' : '12px'} 0 0;${r.thread ? '' : 'border-top:1px solid #2f3336;margin-top:' + (seed.endsWith('r0') ? '10px' : '0') + ';'}">`
+        + `<div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;width:36px;">${pfpHtml(person, display, 36)}${line}</div>`
+        + `<div style="min-width:0;flex:1;padding-bottom:10px;">`
+        + `<div translate="no" class="notranslate" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><b>${esc(display)}</b> <span style="color:#71767b !important;">@${esc(xHandle(r.name))} · ${esc(r.time || 'now')}</span></div>`
+        + `<div style="margin:2px 0 8px;white-space:pre-wrap;">${tagsHtml(esc(r.text || ''), '#1d9bf0')}</div>`
+        + `<div style="display:flex;justify-content:space-between;font-size:13px;color:#71767b;">${stat('reply', answers)}${stat('repost', 0)}${stat('like', likes)}${stat('views', Math.round(likes * (20 + rnd() * 30)))}<span style="display:inline-flex;gap:12px;">${SVG(ICON.save, 15)}${SVG(ICON.share, 15)}</span></div>`
+        + '</div></div>';
 }
 
 function renderPost(nameRaw, id, caption, statsText) {
@@ -1157,13 +1160,21 @@ function fillMounts(root = document) {
         const mesId = el.closest('.mes')?.getAttribute('mesid') ?? '';
         let html = null;
         try {
-            if (type === 'x') { el.dataset.puiTo = a[0]; const [n, id] = a[0].split('#'); html = renderX(n, a[1], a[2], a[3], `${mesId}|${a[0]}|${a[2]}`, id); }
-            if (type === 'reply') {
+            if (type === 'x') {
+                const [n, id] = a[0].split('#');
                 const mounts = [...(el.closest('.mes_text') || root).querySelectorAll('[class*="pui-mount"]')];
-                const op = mounts.slice(0, mounts.indexOf(el)).reverse().find(m => /pui-x\b/.test(m.className));
-                const toName = op ? ((op.querySelector('[class*="pui-arg"]')?.textContent || op.dataset.puiTo || '').trim().split(/[#@]/)[0]) : '';
-                html = renderXReply(a[0], a[1], a[2], a[3], toName, `${mesId}|${a[0]}|${a[2]}`);
+                const replies = [];
+                for (const m of mounts.slice(mounts.indexOf(el) + 1)) {
+                    if (!/pui-reply\b/.test(m.className)) break;
+                    const ra = [...m.querySelectorAll('[class*="pui-arg"]')].map(s => (s.textContent || '').trim());
+                    if (!ra.length) continue;
+                    const thread = /^[>↳]/.test(ra[0]);
+                    replies.push({ name: ra[0].replace(/^[>↳]\s*/, ''), time: ra[1], text: ra[2], likes: ra[3], thread });
+                    m.style.display = 'none'; m.dataset.puiDone = '1';
+                }
+                html = renderX(n, a[1], a[2], a[3], `${mesId}|${a[0]}|${a[2]}`, id, replies);
             }
+            if (type === 'reply') { el.style.display = 'none'; el.dataset.puiDone = '1'; return; }
             if (type === 'post') { const [n, id] = a[0].split('#'); html = renderPost(n, id || existingPostId(n, a[1]), a[1], a[2]); }
             if (type === 'story') { const [n, id] = a[0].split('#'); html = renderStory(n, id, a[1]); }
             if (type === 'ig') html = renderProfile(a[0]);
@@ -1443,7 +1454,8 @@ One message per line, no blank lines inside the block, one blank line before and
 X POST (one line): [[x:Name|time|post text|stats]]
 Example: [[x:Gaz|2m|morning run done. legs gone.|14 likes, 2 reposts, 1 reply, 300 views, 1 bookmark]]
 Stats are optional; leave them out unless the numbers matter to the story.
-REPLIES to that X post: one line each, right under it: [[reply:Name|time|reply text|likes]]
+REPLIES to that X post: one line each, right under it, no blank lines: [[reply:Name|time|reply text|likes]]
+Answering the reply above instead of the post: put > before the name: [[reply:>Gaz|1m|says the guy who took the lift|30]]
 Example: [[reply:Soap|1m|you call that a run|12]]
 Anyone can reply (people with no account in the story too). Likes are optional.
 
